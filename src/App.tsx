@@ -1,0 +1,1063 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronDown,
+  Clock,
+  HelpCircle,
+  MapPin,
+  Menu as MenuIcon,
+  MessageCircle,
+  Minus,
+  Navigation,
+  Phone,
+  Plus,
+  Search,
+  ShoppingBag,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
+import {
+  DEFAULT_RESTAURANT_DATA,
+  type MenuItem,
+  type RestaurantData,
+} from './data/defaultRestaurantData';
+import { DishImage } from './components/DishImage';
+import { LiveLocationMap } from './components/LiveLocationMap';
+import { CartDrawer, type CartEntry } from './components/CartDrawer';
+import { AdminPanelModal } from './components/AdminPanelModal';
+
+const LOCAL_CACHE_KEY = 'arman_chicken_point_data_v1';
+
+export default function App() {
+  const [data, setData] = useState<RestaurantData>(() => {
+    try {
+      const cached = localStorage.getItem(LOCAL_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as Partial<RestaurantData>;
+        return {
+          ...DEFAULT_RESTAURANT_DATA,
+          ...parsed,
+          settings: {
+            ...DEFAULT_RESTAURANT_DATA.settings,
+            ...(parsed.settings || {}),
+          },
+        };
+      }
+    } catch {
+      // Ignore malformed cache
+    }
+    return DEFAULT_RESTAURANT_DATA;
+  });
+
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [portionChoice, setPortionChoice] = useState<Record<string, 'Full' | 'Half'>>({});
+
+  const [cart, setCart] = useState<CartEntry[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef<number | null>(null);
+
+  const handleLogoTap = () => {
+    logoTapCountRef.current += 1;
+    if (logoTapTimerRef.current !== null) {
+      window.clearTimeout(logoTapTimerRef.current);
+    }
+    if (logoTapCountRef.current >= 5) {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+      setAdminOpen(true);
+      return;
+    }
+    logoTapTimerRef.current = window.setTimeout(() => {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+    }, 2500);
+  };
+
+  // Accordions matching reference footer
+  const [openAccordion, setOpenAccordion] = useState<'specialties' | 'hours' | 'issue' | null>(null);
+
+  // Footer inquiry form state
+  const [inqName, setInqName] = useState('');
+  const [inqPhone, setInqPhone] = useState('');
+  const [inqMessage, setInqMessage] = useState('');
+  const [inqSent, setInqSent] = useState(false);
+  const [inqSending, setInqSending] = useState(false);
+
+  // Sync live data from server on initial mount
+  useEffect(() => {
+    let active = true;
+    fetch('/api/restaurant')
+      .then((res) => {
+        const ct = res.headers.get('content-type') || '';
+        return res.ok && ct.includes('application/json') ? res.json() : null;
+      })
+      .then((remote) => {
+        if (!active || !remote) return;
+        setData((prev) => {
+          const merged: RestaurantData = {
+            ...prev,
+            settings: {
+              ...prev.settings,
+              ...(remote.settings || {}),
+            },
+            categories: Array.isArray(remote.categories) ? remote.categories : prev.categories,
+            menu: Array.isArray(remote.menu) ? remote.menu : prev.menu,
+            gallery: Array.isArray(remote.gallery) ? remote.gallery : prev.gallery,
+          };
+          try {
+            localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(merged));
+          } catch {
+            // Ignore storage quota issues
+          }
+          return merged;
+        });
+      })
+      .catch(() => {
+        // Keep local data if server is offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleDataSaved = (updated: RestaurantData) => {
+    setData(updated);
+    try {
+      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage quota issues
+    }
+  };
+
+  const handleResetDefaults = async (pin: string): Promise<RestaurantData | null> => {
+    try {
+      const res = await fetch('/api/admin/reset', {
+        method: 'POST',
+        headers: { 'x-admin-pin': pin },
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const json = await res.json();
+        const resetData = json.data as RestaurantData;
+        handleDataSaved(resetData);
+        return resetData;
+      }
+    } catch {
+      // Fallback local reset
+    }
+    handleDataSaved(DEFAULT_RESTAURANT_DATA);
+    return DEFAULT_RESTAURANT_DATA;
+  };
+
+  const { settings, categories, menu, gallery } = data;
+
+  const cleanWhatsapp = settings.whatsappNumber.replace(/\D/g, '');
+  const cleanTel = settings.phone.replace(/[^\d+]/g, '');
+
+  const whatsappDirectUrl = `https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
+    `Assalamu Alaikum / Hello ${settings.name}, I would like to place an order or ask about today's menu.`
+  )}`;
+
+  const filteredMenu = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return menu.filter((item) => {
+      const matchesCat = selectedCategory === 'All' || item.category === selectedCategory;
+      const matchesSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q);
+      return matchesCat && matchesSearch;
+    });
+  }, [menu, selectedCategory, searchQuery]);
+
+  const getPortionFor = (item: MenuItem): 'Full' | 'Half' => {
+    return portionChoice[item.id] || 'Full';
+  };
+
+  const getUnitPrice = (item: MenuItem, portion: 'Full' | 'Half'): number => {
+    if (portion === 'Half' && item.halfPrice) return item.halfPrice;
+    return item.price;
+  };
+
+  const handleAddToCart = (item: MenuItem) => {
+    if (!item.isAvailable) return;
+    const portion = getPortionFor(item);
+    const key = `${item.id}::${portion}`;
+    const unitPrice = getUnitPrice(item, portion);
+
+    setCart((prev) => {
+      const existing = prev.find((c) => c.key === key);
+      if (existing) {
+        return prev.map((c) => (c.key === key ? { ...c, quantity: c.quantity + 1 } : c));
+      }
+      return [...prev, { key, item, portion, unitPrice, quantity: 1 }];
+    });
+  };
+
+  const handleUpdateQty = (key: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((c) => (c.key === key ? { ...c, quantity: c.quantity + delta } : c))
+        .filter((c) => c.quantity > 0)
+    );
+  };
+
+  const handleRemoveCartItem = (key: string) => {
+    setCart((prev) => prev.filter((c) => c.key !== key));
+  };
+
+  const getItemCartQty = (item: MenuItem): number => {
+    const portion = getPortionFor(item);
+    const key = `${item.id}::${portion}`;
+    return cart.find((c) => c.key === key)?.quantity || 0;
+  };
+
+  const totalCartItems = cart.reduce((sum, c) => sum + c.quantity, 0);
+
+  const handleSubmitInquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inqName.trim() || !inqMessage.trim()) return;
+    setInqSending(true);
+    try {
+      const res = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: inqName.trim(),
+          phone: inqPhone.trim(),
+          message: inqMessage.trim(),
+        }),
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        setInqSent(true);
+        setInqName('');
+        setInqPhone('');
+        setInqMessage('');
+      } else {
+        throw new Error('Static host fallback');
+      }
+    } catch {
+      // Fallback save locally
+      const fallbackInq = {
+        id: `inq-${Date.now()}`,
+        name: inqName.trim(),
+        phone: inqPhone.trim(),
+        message: inqMessage.trim(),
+        createdAt: new Date().toISOString(),
+        status: 'New' as const,
+      };
+      handleDataSaved({
+        ...data,
+        inquiries: [fallbackInq, ...(data.inquiries || [])],
+      });
+      setInqSent(true);
+      setInqName('');
+      setInqPhone('');
+      setInqMessage('');
+    } finally {
+      setInqSending(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-white text-[#1E1B18] pb-20">
+      {/* TOP CRIMSON HEADER WITH SCALLOPED WAVE BOTTOM */}
+      <header className="sticky top-0 z-40 bg-[#C4122F] text-white shadow-sm">
+        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Left Zone: Menu & Search */}
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setNavDrawerOpen(true)}
+              className="p-2 rounded-lg hover:bg-white/15 transition-colors cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+              aria-label="Open navigation menu"
+            >
+              <MenuIcon className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchOpen((v) => !v)}
+              className="p-2 rounded-lg hover:bg-white/15 transition-colors cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+              aria-label="Search menu"
+            >
+              <Search className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Center Zone: Brand Logo (5 taps to open Admin Panel) */}
+          <button
+            type="button"
+            onClick={handleLogoTap}
+            className="flex items-center gap-1.5 sm:gap-2 font-display font-extrabold tracking-tight text-xs sm:text-base whitespace-nowrap min-w-0 cursor-pointer select-none active:scale-[0.98] transition-all"
+            aria-label={settings.name}
+          >
+            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-md bg-white text-[#C4122F] font-black text-[10px] sm:text-xs tracking-tighter shrink-0">
+              {settings.shortName}
+            </span>
+            <span className="uppercase truncate max-w-[150px] xs:max-w-[180px] sm:max-w-none">
+              {settings.name}
+            </span>
+          </button>
+
+          {/* Right Zone: WhatsApp + Order Bag */}
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0 relative">
+            <a
+              href={whatsappDirectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-sm transition-colors"
+              aria-label="Chat or order on WhatsApp"
+            >
+              <MessageCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+            </a>
+
+            {settings.showPromoTag && settings.promoTag && (
+              <div className="absolute top-10 right-8 sm:top-11 sm:right-9 bg-white text-[#C4122F] text-[10px] font-bold px-2 py-0.5 rounded-full shadow-md border border-[#F3E8EA] whitespace-nowrap pointer-events-none">
+                {settings.promoTag}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="relative p-2 rounded-lg hover:bg-white/15 transition-colors cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+              aria-label="Open order bag"
+            >
+              <ShoppingBag className="w-5 h-5" />
+              {totalCartItems > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-white text-[#C4122F] text-[10px] font-bold flex items-center justify-center tabular-nums shadow">
+                  {totalCartItems}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Expandable Search Bar */}
+        {searchOpen && (
+          <div className="bg-[#A50E27] px-3 sm:px-4 py-2.5 border-t border-white/15">
+            <div className="max-w-5xl mx-auto flex items-center gap-2">
+              <Search className="w-4 h-4 text-white/75 shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  const menuEl = document.getElementById('menu');
+                  if (menuEl && e.target.value.length === 1) {
+                    menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+                placeholder="Search tandoori, biryani, crispy fry..."
+                autoFocus
+                className="w-full bg-transparent text-base sm:text-sm text-white placeholder:text-white/70 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="text-xs text-white/80 hover:text-white cursor-pointer px-2 py-1"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Characteristic scalloped wave bottom matching screenshot */}
+        <div className="h-2 w-full crimson-wave-bottom" aria-hidden="true" />
+      </header>
+
+      <main id="top" className="max-w-5xl mx-auto px-3.5 sm:px-4 pt-5 space-y-10 sm:space-y-12">
+        {/* HERO / VISIT SECTION */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+          <div className="lg:col-span-6">
+            <div className="relative rounded-2xl overflow-hidden border border-[#E6E2DD] bg-[#FAF9F7] shadow-sm aspect-[4/3] lg:aspect-auto lg:h-full min-h-[240px]">
+              <DishImage
+                src={settings.heroImage}
+                alt={`${settings.name} Restaurant in ${settings.city}`}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 flex flex-col justify-center space-y-4">
+            {/* Live Open / Closed Status Badge */}
+            <div>
+              <span
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
+                  settings.isOpen
+                    ? 'bg-white border-[#E6E2DD] text-[#1E1B18]'
+                    : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                }`}
+              >
+                <Clock
+                  className={`w-3.5 h-3.5 ${
+                    settings.isOpen ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                  }`}
+                />
+                <span>{settings.statusBadgeText}</span>
+              </span>
+            </div>
+
+            <h1 className="font-display text-[28px] sm:text-4xl font-bold tracking-tight text-[#1E1B18] leading-[1.1] uppercase text-balance">
+              {settings.heroHeadline}
+            </h1>
+
+            <p className="text-sm sm:text-[15px] text-[#47403A] leading-relaxed">
+              {settings.heroSubtitle}
+            </p>
+
+            <div className="space-y-2 pt-1">
+              <div className="flex items-start gap-2.5 text-sm font-medium text-[#1E1B18]">
+                <MapPin className="w-4.5 h-4.5 text-[#C4122F] shrink-0 mt-0.5" />
+                <span>{settings.address}</span>
+              </div>
+              <div className="pl-7 text-sm font-semibold text-[#1E1B18] tabular-nums">
+                Phone:{' '}
+                <a href={`tel:${cleanTel}`} className="hover:text-[#C4122F] underline decoration-[#D8D1C9]">
+                  {settings.phone}
+                </a>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 pt-2">
+              <a
+                href="#menu"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] bg-[#C4122F] hover:bg-[#A50E27] text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-xl transition-colors whitespace-nowrap"
+              >
+                <UtensilsCrossed className="w-4 h-4 shrink-0" />
+                <span>Full Menu</span>
+              </a>
+              <a
+                href={whatsappDirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-xl transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* FULL INTERACTIVE MENU & WHATSAPP ORDERING */}
+        <section id="menu" className="scroll-mt-20 space-y-4 sm:space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase text-[#1E1B18]">
+                OUR FRESH MENU
+              </h2>
+              <p className="text-xs sm:text-sm text-[#6B6259] mt-0.5">
+                Select dishes to add to your bag or tap WhatsApp to order immediately.
+              </p>
+            </div>
+            {totalCartItems > 0 && (
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="inline-flex items-center gap-2 min-h-[40px] bg-[#1E1B18] text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-[#332E2A] transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                <span className="tabular-nums">View Bag ({totalCartItems})</span>
+              </button>
+            )}
+          </div>
+
+          {/* Interactive Category Filter Bar */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 pb-1">
+            {['All', ...categories].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                  selectedCategory === cat
+                    ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
+                    : 'bg-[#FAF9F7] text-[#47403A] border-[#E6E2DD] hover:border-[#1E1B18]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Menu Grid */}
+          {filteredMenu.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl border border-[#E6E2DD] bg-[#FAF9F7]">
+              <p className="font-semibold text-[#1E1B18]">No dishes match your search.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('All');
+                }}
+                className="mt-2 text-xs font-semibold text-[#C4122F] hover:underline cursor-pointer"
+              >
+                Show all menu items
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredMenu.map((item) => {
+                const portion = getPortionFor(item);
+                const unitPrice = getUnitPrice(item, portion);
+                const qtyInCart = getItemCartQty(item);
+                const quickItemWaUrl = `https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
+                  `Hello ${settings.name}, I want to order: ${item.name} (${portion}) - ₹${unitPrice}`
+                )}`;
+
+                return (
+                  <article
+                    key={item.id}
+                    className={`rounded-2xl border border-[#E6E2DD] bg-white overflow-hidden flex flex-col transition-transform duration-150 hover:-translate-y-0.5 shadow-sm ${
+                      !item.isAvailable ? 'opacity-70' : ''
+                    }`}
+                  >
+                    <div className="relative aspect-[4/3] bg-[#FAF9F7] overflow-hidden">
+                      <DishImage
+                        src={item.image}
+                        alt={item.name}
+                        className="w-full h-full object-cover"
+                      />
+                      {!item.isAvailable && (
+                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                          <span className="bg-white text-[#1E1B18] text-xs font-bold px-3 py-1.5 rounded-lg">
+                            Currently Sold Out
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                      <div className="space-y-1.5">
+                        {/* Clean unboxed metadata with dot separators */}
+                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#6B6259]">
+                          <span>{item.category}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{item.spiceLevel}</span>
+                          {item.isBestseller && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[#C4122F] font-semibold">Bestseller</span>
+                            </>
+                          )}
+                        </div>
+
+                        <h3 className="font-display font-bold text-base text-[#1E1B18] leading-snug">
+                          {item.name}
+                        </h3>
+
+                        <p className="text-xs text-[#5C534B] leading-relaxed line-clamp-2">
+                          {item.description}
+                        </p>
+                      </div>
+
+                      <div className="space-y-3 pt-1">
+                        {/* Portion Toggle + Price */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="font-display text-lg font-bold text-[#1E1B18] tabular-nums">
+                              ₹{unitPrice}
+                            </span>
+                            {item.portionLabel && !item.halfPrice && (
+                              <span className="text-[11px] text-[#6B6259]">{item.portionLabel}</span>
+                            )}
+                          </div>
+
+                          {item.halfPrice ? (
+                            <div className="inline-flex items-center bg-[#FAF9F7] border border-[#E6E2DD] rounded-lg p-0.5 text-[11px] font-semibold">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPortionChoice((p) => ({ ...p, [item.id]: 'Half' }))
+                                }
+                                className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                                  portion === 'Half'
+                                    ? 'bg-[#1E1B18] text-white'
+                                    : 'text-[#5C534B]'
+                                }`}
+                              >
+                                Half
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPortionChoice((p) => ({ ...p, [item.id]: 'Full' }))
+                                }
+                                className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                                  portion === 'Full'
+                                    ? 'bg-[#1E1B18] text-white'
+                                    : 'text-[#5C534B]'
+                                }`}
+                              >
+                                Full
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+
+                        {/* Actions: Add to Bag + Instant WhatsApp */}
+                        <div className="flex items-center gap-2">
+                          {qtyInCart > 0 ? (
+                            <div className="flex-1 min-h-[42px] inline-flex items-center justify-between bg-[#1E1B18] text-white rounded-xl px-2 py-1">
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateQty(`${item.id}::${portion}`, -1)}
+                                className="p-2 hover:bg-white/15 rounded-lg cursor-pointer"
+                                aria-label="Decrease quantity"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="text-xs font-bold tabular-nums">{qtyInCart}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateQty(`${item.id}::${portion}`, 1)}
+                                className="p-2 hover:bg-white/15 rounded-lg cursor-pointer"
+                                aria-label="Increase quantity"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={!item.isAvailable}
+                              onClick={() => handleAddToCart(item)}
+                              className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 bg-[#1E1B18] hover:bg-[#332E2A] disabled:opacity-40 text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add to Order</span>
+                            </button>
+                          )}
+
+                          <a
+                            href={quickItemWaUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[42px] inline-flex items-center justify-center gap-1 bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition-colors whitespace-nowrap"
+                            title="Order this item directly on WhatsApp"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* HOW TO REACH US — LIVE LOCATION SECTION (Matching Screenshot 1 & 2) */}
+        <section id="location" className="scroll-mt-20 space-y-4">
+          <div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase text-[#1E1B18]">
+              HOW TO REACH US
+            </h2>
+            <p className="text-sm text-[#6B6259] mt-0.5">
+              Find us on the live map or tap to track your distance to our restaurant.
+            </p>
+          </div>
+
+          <LiveLocationMap
+            latitude={settings.latitude}
+            longitude={settings.longitude}
+            storeName={settings.name}
+            address={settings.address}
+            mapsShareUrl={settings.mapsShareUrl}
+          />
+
+          {/* Numbered Direction Steps matching Screenshot 2 */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-[#E6E2DD] bg-white">
+              <span className="w-7 h-7 rounded-full bg-[#1E1B18] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                1
+              </span>
+              <p className="text-sm font-medium text-[#1E1B18]">{settings.landmarkStep1}</p>
+            </div>
+
+            <div className="flex items-start gap-3.5 p-3.5 rounded-2xl border border-[#E6E2DD] bg-white">
+              <span className="w-7 h-7 rounded-full bg-[#1E1B18] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5">
+                2
+              </span>
+              <div>
+                <p className="text-sm font-medium text-[#1E1B18]">{settings.landmarkStep2}</p>
+                <p className="text-xs text-[#6B6259] mt-0.5 tabular-nums">
+                  Lost? Call {settings.phone} and we will guide you.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <a
+              href={settings.mapsShareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors"
+            >
+              <Navigation className="w-4 h-4" />
+              <span>Open in Google Maps</span>
+            </a>
+          </div>
+        </section>
+
+        {/* INSIDE THE RESTAURANT — GALLERY GRID (Matching Screenshot 2) */}
+        <section id="gallery" className="scroll-mt-20 space-y-4">
+          <div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase text-[#1E1B18]">
+              INSIDE THE RESTAURANT
+            </h2>
+            <p className="text-sm text-[#6B6259] mt-0.5">A first look before you come.</p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            {gallery.map((gal) => (
+              <div
+                key={gal.id}
+                className="relative aspect-square rounded-2xl overflow-hidden border border-[#E6E2DD] bg-[#FAF9F7]"
+              >
+                <DishImage
+                  src={gal.image}
+                  alt={gal.caption}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-white/90 backdrop-blur-sm rounded-xl px-3 py-1.5 shadow-sm">
+                  <p className="text-xs font-semibold text-[#1E1B18] truncate">{gal.caption}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* SEE YOU SOON DARK CARD (Matching Screenshot 2) */}
+        <section className="rounded-3xl bg-[#1E1B18] text-white p-6 sm:p-8 space-y-4 shadow-sm">
+          <div className="space-y-1">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase">
+              SEE YOU SOON
+            </h2>
+            <p className="text-sm text-[#D6CFC7]">{settings.hoursSummary}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href={whatsappDirectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 bg-[#22C55E] hover:bg-[#16A34A] text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>WhatsApp us</span>
+            </a>
+
+            <a
+              href={`tel:${cleanTel}`}
+              className="inline-flex items-center justify-center gap-2 border border-white/35 hover:border-white text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <Phone className="w-4 h-4" />
+              <span>Call</span>
+            </a>
+          </div>
+        </section>
+
+        {/* ZIGZAG DIVIDER & BRAND EDITORIAL FOOTER (Matching Screenshot 2) */}
+        <footer className="pt-2 space-y-6">
+          <div className="h-3 w-full zigzag-divider" aria-hidden="true" />
+
+          <p className="text-sm sm:text-[15px] text-[#47403A] leading-relaxed max-w-3xl">
+            {settings.brandStory}
+          </p>
+
+          {/* Expandable Accordions */}
+          <div className="divide-y divide-[#E6E2DD] border-t border-b border-[#E6E2DD]">
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenAccordion((curr) => (curr === 'specialties' ? null : 'specialties'))
+                }
+                className="w-full py-4 flex items-center justify-between text-left font-medium text-sm text-[#1E1B18] cursor-pointer"
+              >
+                <span>Our Specialties</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#6B6259] transition-transform ${
+                    openAccordion === 'specialties' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {openAccordion === 'specialties' && (
+                <p className="pb-4 text-xs sm:text-sm text-[#5C534B] leading-relaxed">
+                  {settings.specialtiesText}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => setOpenAccordion((curr) => (curr === 'hours' ? null : 'hours'))}
+                className="w-full py-4 flex items-center justify-between text-left font-medium text-sm text-[#1E1B18] cursor-pointer"
+              >
+                <span>Opening Hours & Catering</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#6B6259] transition-transform ${
+                    openAccordion === 'hours' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {openAccordion === 'hours' && (
+                <p className="pb-4 text-xs sm:text-sm text-[#5C534B] leading-relaxed">
+                  {settings.hoursDetailsText}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Visit Dark Action Card matching Screenshot 2 */}
+          <a
+            href={settings.mapsShareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-4 rounded-2xl bg-[#1E1B18] hover:bg-[#2A2622] text-white p-4 transition-colors"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-[#C4122F] flex items-center justify-center shrink-0">
+                <MapPin className="w-5 h-5 text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-display font-bold text-sm sm:text-base truncate">
+                  {settings.footerCardTitle}
+                </p>
+                <p className="text-xs text-[#C7BFB3] truncate">{settings.footerCardSubtitle}</p>
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 text-[#C7BFB3] shrink-0" />
+          </a>
+
+          {/* Inquiry / Bulk Order / Issue Accordion matching Screenshot 2 */}
+          <div className="rounded-2xl bg-[#F4F1EC] border border-[#E6E2DD] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setOpenAccordion((curr) => (curr === 'issue' ? null : 'issue'))}
+              className="w-full px-4 py-3.5 flex items-center justify-between text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <span className="w-7 h-7 rounded-full bg-[#1E1B18] text-white flex items-center justify-center shrink-0">
+                  <HelpCircle className="w-4 h-4" />
+                </span>
+                <span className="text-sm font-medium text-[#1E1B18]">
+                  Bulk party order or feedback?
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-[#6B6259] transition-transform ${
+                  openAccordion === 'issue' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {openAccordion === 'issue' && (
+              <div className="px-4 pb-4 pt-1 border-t border-[#E6E2DD]">
+                {inqSent ? (
+                  <div className="bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs rounded-xl p-3 mt-2">
+                    Thank you! Your message has been sent to {settings.name}. For faster reply, message us on WhatsApp.
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitInquiry} className="space-y-2.5 mt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        required
+                        value={inqName}
+                        onChange={(e) => setInqName(e.target.value)}
+                        placeholder="Your Name *"
+                        className="px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white"
+                      />
+                      <input
+                        type="tel"
+                        value={inqPhone}
+                        onChange={(e) => setInqPhone(e.target.value)}
+                        placeholder="Phone Number"
+                        className="px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      required
+                      value={inqMessage}
+                      onChange={(e) => setInqMessage(e.target.value)}
+                      placeholder="Write your bulk catering inquiry or feedback..."
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white resize-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={inqSending}
+                      className="bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer"
+                    >
+                      {inqSending ? 'Sending...' : 'Send Message'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Quiet Footer Credits */}
+          <div className="pt-2 pb-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6B6259] text-center sm:text-left">
+            <p>© {new Date().getFullYear()} {settings.name} · {settings.city}</p>
+            <p className="tabular-nums">{settings.address}</p>
+          </div>
+        </footer>
+      </main>
+
+      {/* STICKY BOTTOM 3-BUTTON ACTION BAR (Matching Screenshot 1 & 2) */}
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E6E2DD] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="max-w-5xl mx-auto grid grid-cols-3 gap-2">
+          <a
+            href={settings.mapsShareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap"
+          >
+            <Navigation className="w-3.5 h-3.5 sm:hidden shrink-0" />
+            <span>Directions</span>
+          </a>
+
+          <a
+            href={`tel:${cleanTel}`}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-white hover:bg-[#FAF9F7] text-[#1E1B18] border border-[#D8D1C9] text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap"
+          >
+            <Phone className="w-3.5 h-3.5 sm:hidden shrink-0" />
+            <span>Call</span>
+          </a>
+
+          {totalCartItems > 0 ? (
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5 sm:hidden shrink-0" />
+              <span className="tabular-nums">WhatsApp ({totalCartItems})</span>
+            </button>
+          ) : (
+            <a
+              href={whatsappDirectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5 sm:hidden shrink-0" />
+              <span>WhatsApp</span>
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* SLIDE-OUT NAVIGATION DRAWER */}
+      {navDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex bg-black/50 backdrop-blur-[2px]">
+          <div className="w-[82vw] max-w-xs bg-white h-full shadow-2xl flex flex-col justify-between p-5">
+            <div className="space-y-6">
+              <div className="flex items-center justify-between border-b border-[#E6E2DD] pb-3">
+                <span className="font-display font-bold text-base text-[#C4122F]">
+                  {settings.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setNavDrawerOpen(false)}
+                  className="p-2 rounded-lg hover:bg-[#FAF9F7] cursor-pointer"
+                  aria-label="Close navigation menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <nav className="flex flex-col space-y-1.5 text-sm font-semibold text-[#1E1B18]">
+                <a
+                  href="#top"
+                  onClick={() => setNavDrawerOpen(false)}
+                  className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                >
+                  Store Overview
+                </a>
+                <a
+                  href="#menu"
+                  onClick={() => setNavDrawerOpen(false)}
+                  className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                >
+                  Full Menu & Order
+                </a>
+                <a
+                  href="#location"
+                  onClick={() => setNavDrawerOpen(false)}
+                  className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                >
+                  Live Location & Map
+                </a>
+                <a
+                  href="#gallery"
+                  onClick={() => setNavDrawerOpen(false)}
+                  className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                >
+                  Inside the Restaurant
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNavDrawerOpen(false);
+                    setCartOpen(true);
+                  }}
+                  className="text-left px-3 py-3 rounded-xl hover:bg-[#FAF9F7] cursor-pointer"
+                >
+                  Order Bag ({totalCartItems})
+                </button>
+              </nav>
+            </div>
+
+            <div className="space-y-2 pt-4 border-t border-[#E6E2DD] text-xs text-[#6B6259]">
+              <p className="font-semibold text-[#1E1B18]">{settings.phone}</p>
+              <p>{settings.address}</p>
+            </div>
+          </div>
+          <div className="flex-1" onClick={() => setNavDrawerOpen(false)} />
+        </div>
+      )}
+
+      {/* WHATSAPP CART DRAWER */}
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        cart={cart}
+        onUpdateQty={handleUpdateQty}
+        onRemoveItem={handleRemoveCartItem}
+        onClearCart={() => setCart([])}
+        storeName={settings.name}
+        whatsappNumber={settings.whatsappNumber}
+        address={settings.address}
+      />
+
+      {/* FULL CONTROL ADMIN PANEL */}
+      <AdminPanelModal
+        open={adminOpen}
+        onClose={() => setAdminOpen(false)}
+        publicData={data}
+        onDataSaved={handleDataSaved}
+        onResetDefaults={handleResetDefaults}
+      />
+    </div>
+  );
+}

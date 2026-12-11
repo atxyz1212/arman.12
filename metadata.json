@@ -1,0 +1,6 @@
+{
+  "name": "Arman Chicken Point",
+  "description": "Arman Chicken Point restaurant in Lilapir Vistar, Sihor — Fresh tandoori, crispy fried chicken, dum biryani, live location map, WhatsApp ordering, and full admin control.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": []
+}
