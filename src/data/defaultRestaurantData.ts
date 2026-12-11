@@ -84,6 +84,8 @@ export interface StoreSettings {
   hoursDetailsText: string;
   footerCardTitle: string;
   footerCardSubtitle: string;
+  themeId: string;
+  themeAnimationEnabled: boolean;
   adminPin: string;
 }
 
@@ -154,6 +156,8 @@ export const DEFAULT_RESTAURANT_DATA: RestaurantData = {
       'Monday to Sunday: 11:00 AM – 11:00 PM. Home-made style family meals, bulk party orders, and takeaway packs available on call or WhatsApp (+91 72269 78918).',
     footerCardTitle: 'Visit Arman Chicken Point',
     footerCardSubtitle: 'Sihor · Ghar jaisa home-made non-veg',
+    themeId: 'classic-crimson',
+    themeAnimationEnabled: true,
     adminPin: '7891',
   },
   categories: ['Non-Veg Specials', 'Biryani & Fry', 'Rotla & Roti', 'Chhaas & Papad'],

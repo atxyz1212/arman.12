@@ -1,0 +1,299 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS (Phase 3) ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryOwner() {
+      return isVerifiedUser() && request.auth.token.email.lower() == 'aadilxyz720@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS (Pillar 2 & 5) ---
+    function isValidRestaurantConfig(data) {
+      return data.keys().hasAll([
+          'name', 'shortName', 'city', 'promoTag', 'showPromoTag',
+          'announcementEnabled', 'announcementText', 'warmLighting',
+          'showMenuSection', 'showFeaturesSection', 'showLocationSection',
+          'showGallerySection', 'showReviewsSection', 'showStickyBar',
+          'enableWhatsappOrdering', 'deliveryNote', 'isOpen',
+          'statusBadgeText', 'hoursSummary', 'heroHeadline', 'heroSubtitle',
+          'heroImage', 'address', 'phone', 'whatsappNumber', 'mapsShareUrl',
+          'latitude', 'longitude', 'landmarkStep1', 'landmarkStep2',
+          'brandStory', 'specialtiesText', 'hoursDetailsText',
+          'footerCardTitle', 'footerCardSubtitle', 'themeId', 'themeAnimationEnabled', 'categories',
+          'features', 'reviews', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name', 'shortName', 'city', 'promoTag', 'showPromoTag',
+          'announcementEnabled', 'announcementText', 'warmLighting',
+          'showMenuSection', 'showFeaturesSection', 'showLocationSection',
+          'showGallerySection', 'showReviewsSection', 'showStickyBar',
+          'enableWhatsappOrdering', 'deliveryNote', 'isOpen',
+          'statusBadgeText', 'hoursSummary', 'heroHeadline', 'heroSubtitle',
+          'heroImage', 'address', 'phone', 'whatsappNumber', 'mapsShareUrl',
+          'latitude', 'longitude', 'landmarkStep1', 'landmarkStep2',
+          'brandStory', 'specialtiesText', 'hoursDetailsText',
+          'footerCardTitle', 'footerCardSubtitle', 'themeId', 'themeAnimationEnabled', 'categories',
+          'features', 'reviews', 'updatedAt', 'updatedBy'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 16
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 60
+        && data.promoTag is string && data.promoTag.size() <= 60
+        && data.showPromoTag is bool
+        && data.announcementEnabled is bool
+        && data.announcementText is string && data.announcementText.size() <= 300
+        && data.warmLighting is bool
+        && data.showMenuSection is bool
+        && data.showFeaturesSection is bool
+        && data.showLocationSection is bool
+        && data.showGallerySection is bool
+        && data.showReviewsSection is bool
+        && data.showStickyBar is bool
+        && data.enableWhatsappOrdering is bool
+        && data.deliveryNote is string && data.deliveryNote.size() <= 300
+        && data.isOpen is bool
+        && data.statusBadgeText is string && data.statusBadgeText.size() <= 80
+        && data.hoursSummary is string && data.hoursSummary.size() <= 80
+        && data.heroHeadline is string && data.heroHeadline.size() >= 1 && data.heroHeadline.size() <= 140
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 600
+        && data.heroImage is string && data.heroImage.size() >= 1 && data.heroImage.size() <= 450000
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 250
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+        && data.whatsappNumber is string && data.whatsappNumber.size() >= 1 && data.whatsappNumber.size() <= 30
+        && data.mapsShareUrl is string && data.mapsShareUrl.size() <= 400
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && data.landmarkStep1 is string && data.landmarkStep1.size() <= 160
+        && data.landmarkStep2 is string && data.landmarkStep2.size() <= 160
+        && data.brandStory is string && data.brandStory.size() <= 1500
+        && data.specialtiesText is string && data.specialtiesText.size() <= 800
+        && data.hoursDetailsText is string && data.hoursDetailsText.size() <= 800
+        && data.footerCardTitle is string && data.footerCardTitle.size() <= 120
+        && data.footerCardSubtitle is string && data.footerCardSubtitle.size() <= 120
+        && data.themeId is string && data.themeId.size() >= 1 && data.themeId.size() <= 40
+        && data.themeAnimationEnabled is bool
+        && data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 30
+        && data.categories[0] is string && data.categories[0].size() <= 60
+        && data.features is list && data.features.size() <= 20
+        && (data.features.size() == 0 || data.features[0] is map)
+        && data.reviews is list && data.reviews.size() <= 30
+        && (data.reviews.size() == 0 || data.reviews[0] is map)
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'price', 'portionLabel', 'description',
+          'image', 'spiceLevel', 'isBestseller', 'isAvailable',
+          'sortOrder', 'isPublic', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name', 'category', 'price', 'halfPrice', 'portionLabel', 'description',
+          'image', 'spiceLevel', 'isBestseller', 'isAvailable',
+          'sortOrder', 'isPublic', 'updatedAt', 'updatedBy'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.price is number && data.price >= 0 && data.price <= 100000
+        && (!('halfPrice' in data) || data.halfPrice == null || (data.halfPrice is number && data.halfPrice >= 0 && data.halfPrice <= 100000))
+        && data.portionLabel is string && data.portionLabel.size() <= 60
+        && data.description is string && data.description.size() <= 500
+        && data.image is string && data.image.size() <= 450000
+        && data.spiceLevel in ['Mild', 'Medium', 'Spicy']
+        && data.isBestseller is bool
+        && data.isAvailable is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.isPublic is bool && data.isPublic == true
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['caption', 'image', 'sortOrder', 'isPublic', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['caption', 'image', 'sortOrder', 'isPublic', 'updatedAt', 'updatedBy'])
+        && data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 160
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 450000
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.isPublic is bool && data.isPublic == true
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidInquiryCreate(data) {
+      return data.keys().hasAll(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.phone is string && data.phone.size() <= 24
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.status == 'New'
+        && data.createdAt == request.time;
+    }
+
+    function isValidInquiryUpdate(data) {
+      return data.keys().hasAll(['name', 'phone', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.phone is string && data.phone.size() <= 24
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.status in ['New', 'Resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrivateSettings(data) {
+      return data.keys().hasAll(['adminPin', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['adminPin', 'updatedAt', 'updatedBy'])
+        && data.adminPin is string && data.adminPin.size() >= 4 && data.adminPin.size() <= 64
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'addedAt', 'addedBy'])
+        && data.keys().hasOnly(['email', 'addedAt', 'addedBy'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.addedAt == request.time
+        && data.addedBy is string && data.addedBy == request.auth.uid;
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Public Storefront Config (/restaurant/public)
+    match /restaurant/{docId} {
+      allow get: if isValidId(docId) && docId == 'public';
+      allow list: if false;
+      allow create: if isValidId(docId)
+        && docId == 'public'
+        && isValidRestaurantConfig(incoming())
+        && isAdmin();
+      allow update: if isValidId(docId)
+        && docId == 'public'
+        && isValidRestaurantConfig(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'shortName', 'city', 'promoTag', 'showPromoTag',
+          'announcementEnabled', 'announcementText', 'warmLighting',
+          'showMenuSection', 'showFeaturesSection', 'showLocationSection',
+          'showGallerySection', 'showReviewsSection', 'showStickyBar',
+          'enableWhatsappOrdering', 'deliveryNote', 'isOpen',
+          'statusBadgeText', 'hoursSummary', 'heroHeadline', 'heroSubtitle',
+          'heroImage', 'address', 'phone', 'whatsappNumber', 'mapsShareUrl',
+          'latitude', 'longitude', 'landmarkStep1', 'landmarkStep2',
+          'brandStory', 'specialtiesText', 'hoursDetailsText',
+          'footerCardTitle', 'footerCardSubtitle', 'themeId', 'themeAnimationEnabled', 'categories',
+          'features', 'reviews', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isValidId(docId) && docId == 'public' && isAdmin();
+    }
+
+    // 2. Menu Dishes (/menu_items/{itemId})
+    match /menu_items/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.isPublic == true;
+      allow create: if isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && isAdmin();
+      allow update: if isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'price', 'halfPrice', 'portionLabel', 'description',
+          'image', 'spiceLevel', 'isBestseller', 'isAvailable',
+          'sortOrder', 'isPublic', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 3. Gallery Photos (/gallery_items/{galleryId})
+    match /gallery_items/{galleryId} {
+      allow get: if isValidId(galleryId);
+      allow list: if resource.data.isPublic == true;
+      allow create: if isValidId(galleryId)
+        && isValidGalleryItem(incoming())
+        && isAdmin();
+      allow update: if isValidId(galleryId)
+        && isValidGalleryItem(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'caption', 'image', 'sortOrder', 'isPublic', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isValidId(galleryId) && isAdmin();
+    }
+
+    // 4. Customer Inquiries & Catering Requests (Public create, Admin-only PII reads)
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidInquiryCreate(incoming());
+      allow update: if isValidId(inquiryId)
+        && isValidInquiryUpdate(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // 5. Private Owner Settings (/restaurant_private/admin)
+    match /restaurant_private/{docId} {
+      allow get: if isValidId(docId) && docId == 'admin' && isAdmin();
+      allow list: if false;
+      allow create: if isValidId(docId)
+        && docId == 'admin'
+        && isValidPrivateSettings(incoming())
+        && isAdmin();
+      allow update: if isValidId(docId)
+        && docId == 'admin'
+        && isValidPrivateSettings(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['adminPin', 'updatedAt', 'updatedBy']);
+      allow delete: if isValidId(docId) && docId == 'admin' && isAdmin();
+    }
+
+    // 6. Delegated Admins (/admins/{uid})
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list: if isPrimaryOwner() && resource.data.email is string;
+      allow create: if isValidId(uid)
+        && isValidAdminUser(incoming())
+        && isPrimaryOwner();
+      allow update: if isValidId(uid)
+        && isValidAdminUser(incoming())
+        && isPrimaryOwner()
+        && incoming().addedAt == existing().addedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'addedBy']);
+      allow delete: if isValidId(uid) && isPrimaryOwner();
+    }
+  }
+}

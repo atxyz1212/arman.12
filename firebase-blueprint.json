@@ -1,0 +1,468 @@
+{
+  "entities": {
+    "RestaurantConfig": {
+      "title": "RestaurantConfig",
+      "description": "Public configuration, branding, location, highlights, and reviews for Arman Chicken Point.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Restaurant brand name."
+        },
+        "shortName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Short badge initials."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "City name."
+        },
+        "promoTag": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Header speech-bubble promo label."
+        },
+        "showPromoTag": {
+          "type": "boolean"
+        },
+        "announcementEnabled": {
+          "type": "boolean"
+        },
+        "announcementText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "warmLighting": {
+          "type": "boolean"
+        },
+        "showMenuSection": {
+          "type": "boolean"
+        },
+        "showFeaturesSection": {
+          "type": "boolean"
+        },
+        "showLocationSection": {
+          "type": "boolean"
+        },
+        "showGallerySection": {
+          "type": "boolean"
+        },
+        "showReviewsSection": {
+          "type": "boolean"
+        },
+        "showStickyBar": {
+          "type": "boolean"
+        },
+        "enableWhatsappOrdering": {
+          "type": "boolean"
+        },
+        "deliveryNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "statusBadgeText": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "hoursSummary": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "heroHeadline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "heroImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 450000
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "mapsShareUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "landmarkStep1": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "landmarkStep2": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "brandStory": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "specialtiesText": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "hoursDetailsText": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "footerCardTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "footerCardSubtitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "themeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "themeAnimationEnabled": {
+          "type": "boolean"
+        },
+        "categories": {
+          "type": "array",
+          "description": "Ordered list of menu category labels (max 30)."
+        },
+        "features": {
+          "type": "array",
+          "description": "Optional restaurant highlight cards (max 20)."
+        },
+        "reviews": {
+          "type": "array",
+          "description": "Curated customer reviews (max 30)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "name",
+        "shortName",
+        "city",
+        "promoTag",
+        "showPromoTag",
+        "announcementEnabled",
+        "announcementText",
+        "warmLighting",
+        "showMenuSection",
+        "showFeaturesSection",
+        "showLocationSection",
+        "showGallerySection",
+        "showReviewsSection",
+        "showStickyBar",
+        "enableWhatsappOrdering",
+        "deliveryNote",
+        "isOpen",
+        "statusBadgeText",
+        "hoursSummary",
+        "heroHeadline",
+        "heroSubtitle",
+        "heroImage",
+        "address",
+        "phone",
+        "whatsappNumber",
+        "mapsShareUrl",
+        "latitude",
+        "longitude",
+        "landmarkStep1",
+        "landmarkStep2",
+        "brandStory",
+        "specialtiesText",
+        "hoursDetailsText",
+        "footerCardTitle",
+        "footerCardSubtitle",
+        "themeId",
+        "themeAnimationEnabled",
+        "categories",
+        "features",
+        "reviews",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Individual dish document stored separately to support custom dish photography without hitting document size limits.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "price": {
+          "type": "number"
+        },
+        "halfPrice": {
+          "type": "number"
+        },
+        "portionLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "spiceLevel": {
+          "type": "string",
+          "enum": ["Mild", "Medium", "Spicy"]
+        },
+        "isBestseller": {
+          "type": "boolean"
+        },
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "price",
+        "portionLabel",
+        "description",
+        "image",
+        "spiceLevel",
+        "isBestseller",
+        "isAvailable",
+        "sortOrder",
+        "isPublic",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Restaurant interior or dish gallery photo document.",
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 450000
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "caption",
+        "image",
+        "sortOrder",
+        "isPublic",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Customer catering inquiry or feedback containing PII, readable only by Admin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "phone",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    },
+    "PrivateSettings": {
+      "title": "PrivateSettings",
+      "description": "Private admin configuration such as Admin Panel secondary PIN.",
+      "type": "object",
+      "properties": {
+        "adminPin": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "adminPin",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin user record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "email",
+        "addedAt",
+        "addedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/restaurant/{docId}": {
+      "schema": {
+        "$ref": "#/entities/RestaurantConfig"
+      },
+      "description": "Public restaurant storefront configuration document at /restaurant/public."
+    },
+    "/menu_items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/MenuItem"
+      },
+      "description": "Menu dishes collection synced live to all visitors."
+    },
+    "/gallery_items/{galleryId}": {
+      "schema": {
+        "$ref": "#/entities/GalleryItem"
+      },
+      "description": "Inside the Restaurant gallery photos synced live to all visitors."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": {
+        "$ref": "#/entities/Inquiry"
+      },
+      "description": "Customer inquiries & catering requests (public write-only, admin-only read/update/delete)."
+    },
+    "/restaurant_private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/PrivateSettings"
+      },
+      "description": "Private owner-only configuration at /restaurant_private/admin."
+    },
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Optional delegated admin UIDs managed by the primary owner."
+    }
+  }
+}

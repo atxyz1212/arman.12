@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   Check,
+  Cloud,
   Eye,
   EyeOff,
   Image as ImageIcon,
@@ -10,11 +12,13 @@ import {
   LogOut,
   MapPin,
   MessageSquare,
+  Palette,
   Plus,
   RotateCcw,
   Save,
   Settings,
   ShieldCheck,
+  Sparkles,
   Star,
   Store,
   Trash2,
@@ -33,6 +37,20 @@ import {
 } from '../data/defaultRestaurantData';
 import { DishImage } from './DishImage';
 import { compressImageFile } from '../utils/imageUpload';
+import { auth, googleProvider } from '../firebase';
+import {
+  OWNER_EMAIL,
+  isAuthorizedAdminUser,
+  loadAdminPrivateState,
+  saveRestaurantToFirestore,
+  updateInquiryStatusInFirestore,
+} from '../services/restaurantFirestore';
+
+import {
+  WEBSITE_THEMES,
+  getWebsiteThemeById,
+  type ThemeCategory,
+} from '../data/themes';
 
 interface AdminPanelModalProps {
   open: boolean;
@@ -42,7 +60,7 @@ interface AdminPanelModalProps {
   onResetDefaults: (pin: string) => Promise<RestaurantData | null>;
 }
 
-type AdminTab = 'menu' | 'store' | 'features' | 'location' | 'gallery' | 'inquiries';
+type AdminTab = 'menu' | 'themes' | 'store' | 'features' | 'location' | 'gallery' | 'inquiries';
 
 const PHOTO_PRESETS = [
   { label: 'Mutton', url: GENERATED_IMAGES.muttonCurry },
@@ -73,6 +91,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   const [draft, setDraft] = useState<RestaurantData | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>('menu');
+  const [themeCategoryFilter, setThemeCategoryFilter] = useState<'All' | ThemeCategory>('All');
   const [saving, setSaving] = useState(false);
   const [saveBanner, setSaveBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -104,6 +123,45 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [confirmPinValue, setConfirmPinValue] = useState('');
   const [showNewPin, setShowNewPin] = useState(false);
 
+  // Firebase Google Auth & Cloud Sync state
+  const [cloudUser, setCloudUser] = useState<User | null>(auth.currentUser);
+  const [isCloudAdmin, setIsCloudAdmin] = useState(false);
+  const [cloudPin, setCloudPin] = useState<string | null>(null);
+  const [connectingCloud, setConnectingCloud] = useState(false);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setCloudUser(user);
+      const authorized = await isAuthorizedAdminUser(user);
+      setIsCloudAdmin(authorized);
+      if (authorized) {
+        try {
+          const priv = await loadAdminPrivateState();
+          if (priv.adminPin) {
+            setCloudPin(priv.adminPin);
+          }
+          setDraft((curr) =>
+            curr
+              ? {
+                  ...curr,
+                  settings: {
+                    ...curr.settings,
+                    ...(priv.adminPin ? { adminPin: priv.adminPin } : {}),
+                  },
+                  inquiries: priv.inquiries,
+                }
+              : curr
+          );
+        } catch {
+          // Non-fatal if inquiries/private haven't been created yet
+        }
+      } else {
+        setCloudPin(null);
+      }
+    });
+    return unsub;
+  }, []);
+
   useEffect(() => {
     if (!open) {
       setAuthError(null);
@@ -118,6 +176,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     settings: {
       ...DEFAULT_RESTAURANT_DATA.settings,
       ...(raw.settings || {}),
+      themeId: raw.settings?.themeId || DEFAULT_RESTAURANT_DATA.settings.themeId,
+      themeAnimationEnabled:
+        raw.settings?.themeAnimationEnabled ?? DEFAULT_RESTAURANT_DATA.settings.themeAnimationEnabled,
     },
     categories: Array.isArray(raw.categories) ? raw.categories : DEFAULT_RESTAURANT_DATA.categories,
     menu: Array.isArray(raw.menu) ? raw.menu : DEFAULT_RESTAURANT_DATA.menu,
@@ -127,6 +188,93 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     inquiries: Array.isArray(raw.inquiries) ? raw.inquiries : [],
   });
 
+  const formatGoogleAuthError = (err: unknown): string => {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/popup-blocked') {
+      return 'Sign-in popup was blocked by your browser. Please allow popups and tap Connect again.';
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return 'Google sign-in was cancelled. Please sign in to publish live changes.';
+    }
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Please add "${host}" in Firebase Console → Authentication → Settings → Authorized domains, then tap Connect again.`;
+    }
+    return err instanceof Error ? err.message : 'Google sign-in failed. Please try again.';
+  };
+
+  const connectOwnerGoogle = async (unlockOnSuccess = false): Promise<User | null> => {
+    setConnectingCloud(true);
+    setAuthError(null);
+    setErrorBanner(null);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const authorized = await isAuthorizedAdminUser(cred.user);
+      setCloudUser(cred.user);
+      setIsCloudAdmin(authorized);
+
+      if (!authorized) {
+        const msg = `Signed in as ${cred.user.email || 'another account'}. Please sign in with the owner Google account (${OWNER_EMAIL}) to publish changes live to everyone.`;
+        setAuthError(msg);
+        setErrorBanner(msg);
+        return null;
+      }
+
+      const priv = await loadAdminPrivateState().catch(() => ({
+        adminPin: undefined,
+        inquiries: [] as RestaurantData['inquiries'],
+      }));
+      const effectivePin = priv.adminPin || publicData.settings.adminPin || '7891';
+      if (priv.adminPin) {
+        setCloudPin(priv.adminPin);
+      }
+
+      if (unlockOnSuccess) {
+        const unlockedData = normalizeData({
+          ...publicData,
+          settings: { ...publicData.settings, adminPin: effectivePin },
+          inquiries: priv.inquiries,
+        });
+        setActivePin(effectivePin);
+        setDraft(structuredClone(unlockedData));
+        setPinInput('');
+        setSaveBanner('Signed in & live cloud sync connected');
+      } else {
+        setDraft((curr) =>
+          curr
+            ? {
+                ...curr,
+                inquiries: priv.inquiries.length > 0 ? priv.inquiries : curr.inquiries,
+              }
+            : curr
+        );
+        setSaveBanner('Google Cloud Sync connected! Tap Save or Sync to publish live.');
+      }
+
+      return cred.user;
+    } catch (err) {
+      const msg = formatGoogleAuthError(err);
+      setAuthError(msg);
+      setErrorBanner(msg);
+      return null;
+    } finally {
+      setConnectingCloud(false);
+    }
+  };
+
+  const extractReadableError = (err: unknown): string => {
+    const raw = err instanceof Error ? err.message : String(err || 'Unknown error');
+    try {
+      const parsed = JSON.parse(raw) as { error?: string; path?: string };
+      if (parsed && parsed.error) {
+        return parsed.path ? `${parsed.error} (${parsed.path})` : parsed.error;
+      }
+    } catch {
+      // Not JSON
+    }
+    return raw;
+  };
+
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     const enteredPin = pinInput.trim();
@@ -135,44 +283,60 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     setVerifying(true);
     setAuthError(null);
     try {
-      const res = await fetch('/api/admin/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: enteredPin }),
-      });
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error('Static host fallback');
+      let expectedPin = (cloudPin || publicData.settings.adminPin || '7891').trim();
+      let loadedInquiries = publicData.inquiries || [];
+
+      if (isCloudAdmin) {
+        const priv = await loadAdminPrivateState().catch(() => null);
+        if (priv?.adminPin) {
+          expectedPin = priv.adminPin;
+          setCloudPin(priv.adminPin);
+        }
+        if (priv?.inquiries) {
+          loadedInquiries = priv.inquiries;
+        }
       }
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        setAuthError(json.error || 'Incorrect Admin Password / PIN');
-        setVerifying(false);
-        return;
-      }
-      const verifiedData = normalizeData(json.data as RestaurantData);
-      setActivePin(verifiedData.settings.adminPin || enteredPin);
-      setDraft(structuredClone(verifiedData));
-      onDataSaved(verifiedData);
-      setNewPinValue('');
-      setConfirmPinValue('');
-      setPinInput('');
-    } catch {
-      // Static host fallback (e.g. Cloudflare Pages / offline)
-      const fallbackPin = (publicData.settings.adminPin || '7891').trim();
-      if (enteredPin === fallbackPin) {
+
+      if (enteredPin === expectedPin) {
         const localData = normalizeData({
           ...publicData,
-          settings: { ...publicData.settings, adminPin: fallbackPin },
+          settings: { ...publicData.settings, adminPin: expectedPin },
+          inquiries: loadedInquiries,
         });
-        setActivePin(fallbackPin);
+        setActivePin(expectedPin);
         setDraft(structuredClone(localData));
         setNewPinValue('');
         setConfirmPinValue('');
         setPinInput('');
-      } else {
-        setAuthError('Incorrect Admin Password / PIN');
+        return;
       }
+
+      // Secondary fallback: verify against local dev server if PIN was changed there earlier
+      try {
+        const res = await fetch('/api/admin/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: enteredPin }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/json')) {
+          const json = await res.json();
+          if (json.ok && json.data) {
+            const serverData = normalizeData(json.data as RestaurantData);
+            setActivePin(serverData.settings.adminPin || enteredPin);
+            setDraft(structuredClone(serverData));
+            onDataSaved(serverData);
+            setNewPinValue('');
+            setConfirmPinValue('');
+            setPinInput('');
+            return;
+          }
+        }
+      } catch {
+        // Static host: no /api/admin/verify endpoint
+      }
+
+      setAuthError('Incorrect Admin Password / PIN');
     } finally {
       setVerifying(false);
     }
@@ -181,47 +345,45 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const persistDraft = async (
     nextDraft: RestaurantData,
     message = 'Changes saved live',
-    pinOverride?: string
+    _pinOverride?: string
   ): Promise<boolean> => {
-    const authPinToUse = (pinOverride ?? activePin ?? '').trim();
-    if (!authPinToUse) return false;
-
     setSaving(true);
     setSaveBanner(null);
     setErrorBanner(null);
+
+    // Always keep local draft updated so edits are never lost
+    setActivePin(nextDraft.settings.adminPin);
+    onDataSaved(nextDraft);
+
     try {
-      const res = await fetch('/api/admin/data', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-pin': authPinToUse,
-        },
-        body: JSON.stringify(nextDraft),
-      });
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        const json = await res.json();
-        const saved = normalizeData(json.data as RestaurantData);
-        setDraft(structuredClone(saved));
-        setActivePin(saved.settings.adminPin);
-        onDataSaved(saved);
-        setSaveBanner(message);
-        return true;
+      let activeCloudUser = isCloudAdmin && (cloudUser || auth.currentUser)
+        ? cloudUser || auth.currentUser
+        : null;
+
+      if (!activeCloudUser) {
+        activeCloudUser = await connectOwnerGoogle(false);
       }
-      if (res.status === 401) {
-        setErrorBanner('Session expired or PIN changed. Please lock and log in again.');
+
+      if (!activeCloudUser) {
+        setErrorBanner((prev) =>
+          prev ||
+          'Saved on this phone only. Tap "Connect Google Cloud Sync" above with aadilxyz720@gmail.com so everyone sees your changes.'
+        );
         return false;
       }
-      // Static host fallback (Cloudflare Pages / localStorage)
-      setActivePin(nextDraft.settings.adminPin);
-      onDataSaved(nextDraft);
-      setSaveBanner(message);
+
+      await saveRestaurantToFirestore(nextDraft, activeCloudUser.uid);
+      setCloudPin(nextDraft.settings.adminPin);
+      setSaveBanner(`${message} · Live for all visitors!`);
       return true;
-    } catch {
-      setActivePin(nextDraft.settings.adminPin);
-      onDataSaved(nextDraft);
-      setSaveBanner(message);
-      return true;
+    } catch (err) {
+      const msg = extractReadableError(err);
+      if (msg.includes('Quota exceeded')) {
+        setErrorBanner('Daily cloud database quota exceeded. Please try again tomorrow.');
+      } else {
+        setErrorBanner(`Cloud sync failed: ${msg}`);
+      }
+      return false;
     } finally {
       setSaving(false);
     }
@@ -235,9 +397,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     setUploadingImage(true);
     setErrorBanner(null);
     try {
-      const compressed = await compressImageFile(file, 960, 0.8);
+      const compressed = await compressImageFile(file, 760, 0.74);
       onLoaded(compressed);
-      setSaveBanner('Photo loaded! Tap Save / Update to publish on the website.');
+      setSaveBanner('Photo loaded! Tap Save / Update to publish live for everyone.');
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Failed to process photo.');
     } finally {
@@ -462,15 +624,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   };
 
   const handleResetAll = async () => {
-    if (!activePin) return;
-    const resetData = await onResetDefaults(activePin);
+    const resetData = await onResetDefaults(activePin || DEFAULT_RESTAURANT_DATA.settings.adminPin);
     if (resetData) {
       const normalized = normalizeData(resetData);
       setDraft(structuredClone(normalized));
       setActivePin(normalized.settings.adminPin);
       setNewPinValue('');
       setConfirmPinValue('');
-      setSaveBanner('Restored default restaurant settings and menu');
+      await persistDraft(normalized, 'Restored default restaurant settings and menu');
     }
   };
 
@@ -533,7 +694,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <div className="text-center">
                 <h3 className="font-display text-xl font-bold text-[#1E1B18]">Owner Access</h3>
                 <p className="text-xs text-[#6B6259] mt-1">
-                  Enter your Admin Password or PIN to manage your restaurant website.
+                  Enter your Admin Password or sign in with your owner Google account.
                 </p>
               </div>
 
@@ -576,15 +737,87 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               >
                 {verifying ? 'Verifying...' : 'Unlock Admin Panel'}
               </button>
+
+              <div className="relative py-1 flex items-center justify-center">
+                <div className="border-t border-[#E6E2DD] w-full" />
+                <span className="bg-white px-2 text-[11px] font-medium text-[#8C8177] shrink-0">
+                  or
+                </span>
+                <div className="border-t border-[#E6E2DD] w-full" />
+              </div>
+
+              <button
+                type="button"
+                disabled={connectingCloud}
+                onClick={() => void connectOwnerGoogle(true)}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#1E1B18] hover:bg-[#332E2A] disabled:opacity-50 text-white text-xs sm:text-sm font-semibold py-2.5 px-4 rounded-xl transition-colors cursor-pointer"
+              >
+                <Cloud className="w-4 h-4 text-[#22C55E]" />
+                <span>
+                  {connectingCloud ? 'Connecting Google...' : 'Unlock with Owner Google Account'}
+                </span>
+              </button>
             </form>
           </div>
         ) : (
           <>
+            {/* Live Cloud Sync Status Strip */}
+            <div
+              className={`px-4 sm:px-5 py-2.5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 text-xs ${
+                isCloudAdmin
+                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                  : 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Cloud className="w-4 h-4 shrink-0" />
+                <span className="font-semibold truncate">
+                  {isCloudAdmin
+                    ? `Live Cloud Sync Active (${cloudUser?.email || OWNER_EMAIL}) · Everyone sees updates`
+                    : cloudUser
+                      ? `Signed in as ${cloudUser.email || 'visitor'} (Not owner). Sign in with ${OWNER_EMAIL} to publish live.`
+                      : 'Connect Google Cloud Sync so every dish, price & photo shows up for everyone'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {isCloudAdmin ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() =>
+                        void persistDraft(draft, 'All menu, photos & store details synced live')
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      {saving ? 'Syncing...' : 'Sync All Live'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void signOut(auth)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/80 hover:bg-white text-[#065F46] border border-[#A7F3D0] font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      Switch Account
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={connectingCloud}
+                    onClick={() => void connectOwnerGoogle(false)}
+                    className="px-3 py-1.5 rounded-lg bg-[#1E1B18] hover:bg-[#332E2A] text-white font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    {connectingCloud ? 'Connecting...' : 'Connect Google Cloud Sync'}
+                  </button>
+                )}
+              </div>
+            </div>
             {/* Navigation Tabs */}
             <div className="border-b border-[#E6E2DD] bg-[#FAF9F7] px-3 sm:px-4 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
               {(
                 [
                   { id: 'menu', label: 'Menu & Dishes', icon: Utensils },
+                  { id: 'themes', label: 'Festival Themes', icon: Palette },
                   { id: 'store', label: 'Store & Photo', icon: Store },
                   { id: 'features', label: 'Website Features', icon: Layers },
                   { id: 'location', label: 'Live Location', icon: MapPin },
@@ -1560,6 +1793,220 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
               )}
 
+              {/* TAB: FESTIVAL & WEBSITE THEMES */}
+              {activeTab === 'themes' &&
+                (() => {
+                  const selectedTheme = getWebsiteThemeById(draft.settings.themeId);
+                  const animationsOn = draft.settings.themeAnimationEnabled !== false;
+                  const filteredThemes =
+                    themeCategoryFilter === 'All'
+                      ? WEBSITE_THEMES
+                      : WEBSITE_THEMES.filter((t) => t.category === themeCategoryFilter);
+
+                  return (
+                    <div className="space-y-5">
+                      {/* Active Theme Live Preview & Publish Bar */}
+                      <div className="rounded-2xl border border-[#E6E2DD] bg-[#FAF9F7] overflow-hidden">
+                        <div
+                          style={{ backgroundColor: selectedTheme.headerBg }}
+                          className="px-4 py-3 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-display text-sm sm:text-base font-bold tracking-tight">
+                                {selectedTheme.name}
+                              </span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/20 text-white">
+                                {selectedTheme.category}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-white/90 mt-0.5 truncate">
+                              {selectedTheme.greetingText ||
+                                'Classic crimson storefront with clean signature styling'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() =>
+                              void persistDraft(
+                                draft,
+                                `${selectedTheme.name} theme published live for all visitors`
+                              )
+                            }
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#1E1B18] hover:bg-white/90 text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>{saving ? 'Publishing...' : 'Publish Theme Live'}</span>
+                          </button>
+                        </div>
+
+                        <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+                          <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={animationsOn}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  settings: {
+                                    ...draft.settings,
+                                    themeAnimationEnabled: e.target.checked,
+                                  },
+                                })
+                              }
+                              className="w-4 h-4 rounded accent-[#C4122F]"
+                            />
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E1B18]">
+                              <Sparkles className="w-3.5 h-3.5 text-[#D97706]" />
+                              <span>
+                                Enable Festival Animations (Diya, Crescent, Fanoos, Kites & Sparkles)
+                              </span>
+                            </span>
+                          </label>
+                          <span className="text-[11px] text-[#6B6259]">
+                            {WEBSITE_THEMES.length} themes ready · Hindu, Muslim & Celebration
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Category Filter Pills */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {(
+                          [
+                            { id: 'All', label: `All Themes (${WEBSITE_THEMES.length})` },
+                            {
+                              id: 'Hindu Festival',
+                              label: `Hindu Festivals (${WEBSITE_THEMES.filter((t) => t.category === 'Hindu Festival').length})`,
+                            },
+                            {
+                              id: 'Muslim Festival',
+                              label: `Muslim Festivals (${WEBSITE_THEMES.filter((t) => t.category === 'Muslim Festival').length})`,
+                            },
+                            { id: 'Classic', label: 'Classic' },
+                            { id: 'Celebration', label: 'Celebration' },
+                          ] as const
+                        ).map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setThemeCategoryFilter(cat.id)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                              themeCategoryFilter === cat.id
+                                ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
+                                : 'bg-white text-[#47403A] border-[#D8D1C9] hover:border-[#1E1B18]'
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* 13 Themes Grid */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {filteredThemes.map((theme) => {
+                          const isSelected = selectedTheme.id === theme.id;
+                          return (
+                            <button
+                              key={theme.id}
+                              type="button"
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  settings: {
+                                    ...draft.settings,
+                                    themeId: theme.id,
+                                  },
+                                })
+                              }
+                              className={`text-left rounded-xl border transition-all overflow-hidden cursor-pointer flex flex-col ${
+                                isSelected
+                                  ? 'border-[#1E1B18] ring-2 ring-[#1E1B18]/15 bg-[#FAF9F7]'
+                                  : 'border-[#E6E2DD] bg-white hover:border-[#8C8177]'
+                              }`}
+                            >
+                              {/* Color Header Strip */}
+                              <div
+                                style={{ backgroundColor: theme.headerBg }}
+                                className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-white"
+                              >
+                                <span className="font-display text-xs font-bold tracking-wide truncate">
+                                  ARMAN CHICKEN POINT
+                                </span>
+                                <span
+                                  style={{ backgroundColor: theme.accentColor }}
+                                  className="w-4 h-4 rounded-full border border-white/60 shrink-0"
+                                />
+                              </div>
+
+                              {/* Greeting Preview */}
+                              <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
+                                <div>
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="font-display text-sm font-bold text-[#1E1B18] leading-snug">
+                                      {theme.name}
+                                    </p>
+                                    {isSelected && (
+                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#1E1B18] text-white shrink-0">
+                                        <Check className="w-3 h-3" />
+                                        Selected
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                                    <span
+                                      style={{
+                                        backgroundColor: theme.bannerBg,
+                                        color: theme.bannerText,
+                                        borderColor: theme.bannerBorder,
+                                      }}
+                                      className="text-[10px] font-semibold px-2 py-0.5 rounded-md border"
+                                    >
+                                      {theme.category}
+                                    </span>
+                                    {theme.motif !== 'none' && (
+                                      <span className="text-[10px] text-[#6B6259] font-medium">
+                                        Animated Motif
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <p className="text-[11px] text-[#5C534B] line-clamp-2 leading-relaxed">
+                                  {theme.greetingText ||
+                                    'Original Arman Crimson branding with no festival ribbon.'}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#E6E2DD]">
+                        <p className="text-xs text-[#6B6259]">
+                          Selected: <strong className="text-[#1E1B18]">{selectedTheme.name}</strong> ·
+                          Animations {animationsOn ? 'ON' : 'OFF'}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() =>
+                            void persistDraft(
+                              draft,
+                              `${selectedTheme.name} theme published live for all visitors`
+                            )
+                          }
+                          className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#C4122F] hover:bg-[#A50E27] text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
+                        >
+                          <Save className="w-4 h-4" />
+                          <span>{saving ? 'Publishing...' : 'Save & Publish Theme Live'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
               {/* TAB 4: LIVE LOCATION */}
               {activeTab === 'location' && (
                 <div className="space-y-4">
@@ -1904,22 +2351,24 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             <div className="flex items-center gap-2 shrink-0">
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
+                                  const nextStatus: 'New' | 'Resolved' =
+                                    inq.status === 'New' ? 'Resolved' : 'New';
                                   const nextDraft = {
                                     ...draft,
                                     inquiries: draft.inquiries.map((i) =>
-                                      i.id === inq.id
-                                        ? {
-                                            ...i,
-                                            status: (i.status === 'New'
-                                              ? 'Resolved'
-                                              : 'New') as 'New' | 'Resolved',
-                                          }
-                                        : i
+                                      i.id === inq.id ? { ...i, status: nextStatus } : i
                                     ),
                                   };
                                   setDraft(nextDraft);
-                                  void persistDraft(nextDraft, 'Inquiry status updated');
+                                  if (isCloudAdmin) {
+                                    try {
+                                      await updateInquiryStatusInFirestore(inq.id, nextStatus);
+                                      setSaveBanner('Inquiry status updated live');
+                                    } catch {
+                                      setErrorBanner('Could not update inquiry status in cloud.');
+                                    }
+                                  }
                                 }}
                                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
                                   inq.status === 'New'
