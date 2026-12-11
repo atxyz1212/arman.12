@@ -18,9 +18,9 @@
 
 /* Custom crimson scalloped edge inspired by the storefront header */
 .crimson-wave-bottom {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M0,0 C15,12 30,12 45,3 C60,12 75,12 90,3 C105,12 115,12 120,0 L120,12 L0,12 Z' fill='%23ffffff'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 144 10' preserveAspectRatio='none'%3E%3Cpath d='M0,3 C16,10 34,10 50,4 C66,0 82,9 100,4 C116,0 130,9 144,3 L144,10 L0,10 Z' fill='%23ffffff'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
-  background-size: 64px 8px;
+  background-size: 96px 10px;
 }
 
 /* Scalloped subtle section divider */

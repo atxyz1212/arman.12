@@ -1,9 +1,8 @@
 export type MenuCategory =
-  | 'Tandoori & Grill'
-  | 'Crispy Fried'
-  | 'Biryani & Rice'
-  | 'Gravy & Curries'
-  | 'Rolls & Combos';
+  | 'Non-Veg Specials'
+  | 'Biryani & Fry'
+  | 'Rotla & Roti'
+  | 'Chhaas & Papad';
 
 export interface MenuItem {
   id: string;
@@ -25,6 +24,21 @@ export interface GalleryItem {
   image: string;
 }
 
+export interface FeatureHighlight {
+  id: string;
+  title: string;
+  description: string;
+  icon: 'flame' | 'shield' | 'clock' | 'truck' | 'utensils' | 'sparkles';
+}
+
+export interface CustomerReview {
+  id: string;
+  author: string;
+  rating: number;
+  comment: string;
+  dateLabel: string;
+}
+
 export interface CustomerInquiry {
   id: string;
   name: string;
@@ -40,6 +54,17 @@ export interface StoreSettings {
   city: string;
   promoTag: string;
   showPromoTag: boolean;
+  announcementEnabled: boolean;
+  announcementText: string;
+  warmLighting: boolean;
+  showMenuSection: boolean;
+  showFeaturesSection: boolean;
+  showLocationSection: boolean;
+  showGallerySection: boolean;
+  showReviewsSection: boolean;
+  showStickyBar: boolean;
+  enableWhatsappOrdering: boolean;
+  deliveryNote: string;
   isOpen: boolean;
   statusBadgeText: string;
   hoursSummary: string;
@@ -67,11 +92,18 @@ export interface RestaurantData {
   categories: string[];
   menu: MenuItem[];
   gallery: GalleryItem[];
+  features: FeatureHighlight[];
+  reviews: CustomerReview[];
   inquiries: CustomerInquiry[];
 }
 
 export const GENERATED_IMAGES = {
   heroStorefront: '/src/assets/images/hero_arman_storefront_1796986666848.jpg',
+  muttonCurry: '/src/assets/images/dish_mutton_curry_1796998685930.jpg',
+  jhingaPrawns: '/src/assets/images/dish_jhinga_prawns_1796998686062.jpg',
+  machhiFish: '/src/assets/images/dish_machhi_fish_1796998688244.jpg',
+  bajraRotlaRoti: '/src/assets/images/dish_bajra_rotla_roti_1796998687798.jpg',
+  chhaasPapad: '/src/assets/images/dish_chhaas_papad_1796998687347.jpg',
   tandooriGrill: '/src/assets/images/dish_tandoori_grill_1796986668043.jpg',
   crispyFried: '/src/assets/images/dish_crispy_fried_1796986668572.jpg',
   chickenBiryani: '/src/assets/images/dish_chicken_biryani_1796986668832.jpg',
@@ -84,14 +116,27 @@ export const DEFAULT_RESTAURANT_DATA: RestaurantData = {
     name: 'ARMAN CHICKEN POINT',
     shortName: 'ACP',
     city: 'SIHOR',
-    promoTag: 'Fresh Halal & Hot',
+    promoTag: 'Ghar Jaisa Khana',
     showPromoTag: true,
+    announcementEnabled: false,
+    announcementText:
+      'Ham Ghar Jaisa Khana Khilate Hain · Home-Made Style Mutton, Jhinga, Machhi, Chicken & Bajra Rotla',
+    warmLighting: true,
+    showMenuSection: true,
+    showFeaturesSection: false,
+    showLocationSection: true,
+    showGallerySection: true,
+    showReviewsSection: true,
+    showStickyBar: true,
+    enableWhatsappOrdering: true,
+    deliveryNote:
+      '100% Home-Made Style Non-Veg · Dine-In & Hot Takeaway in Sihor · Order Direct on WhatsApp',
     isOpen: true,
     statusBadgeText: 'Open now · till 11 PM',
     hoursSummary: 'Today: 11 AM - 11 PM',
     heroHeadline: 'VISIT OUR RESTAURANT IN SIHOR',
     heroSubtitle:
-      'Taste smoky charcoal tandoori, golden crispy chicken, and fragrant dum biryani made fresh to order. Dine in with family or order hot takeaway straight to your WhatsApp.',
+      'Ham Ghar Jaisa Khana Khilate Hain! Enjoy authentic home-made style Mutton, Jhinga, Machhi, Chicken, Chicken Biryani, Leg Piece, Chicken Dana, Desi Bajra Rotla, Roti, Chhaas & Papad — cooked fresh like home.',
     heroImage: GENERATED_IMAGES.heroStorefront,
     address: 'Lilapir Vistar, Sihor, Tana Road, Arman Hotel',
     phone: '+91 72269 78918',
@@ -102,182 +147,217 @@ export const DEFAULT_RESTAURANT_DATA: RestaurantData = {
     landmarkStep1: 'Come to Tana Road, Sihor',
     landmarkStep2: 'Lilapir Vistar, Arman Hotel',
     brandStory:
-      'Authentic flavors and fresh halal cuts define Arman Chicken Point. Prepared daily with hand-roasted spices, pure butter, and sizzling charcoal tandoor heat, we serve Sihor’s favorite chicken platters, crispy fry, and handi biryani—fresh from our kitchen to your table.',
+      'Ham Ghar Jaisa Khana Khilate Hain — at Arman Chicken Point, every non-veg dish is prepared in pure home-made style with hand-ground spices, clean kitchen hygiene, and zero shortcuts. From slow-cooked Mutton, Jhinga, Machhi, and Chicken curry to Chicken Biryani, Leg Piece, Chicken Dana, and hot Bajra Rotla with Chhaas & Papad, taste true ghar ka khana in Sihor.',
     specialtiesText:
-      '100% Fresh Halal Chicken · Charcoal Tandoor Roasted · Crispy Golden Fry · Authentic Dum Biryani · Hygienic Family Dining & Fast Takeaway.',
+      'Home-Made Style Mutton, Jhinga, Machhi & Chicken · Fresh Chicken Biryani, Leg Piece & Chicken Dana · Desi Bajra Rotla & Tawa Roti · Chilled Masala Chhaas & Roasted Papad.',
     hoursDetailsText:
-      'Monday to Sunday: 11:00 AM – 11:00 PM. Bulk party orders, family packs, and wedding catering inquiries available on call or WhatsApp (+91 72269 78918).',
+      'Monday to Sunday: 11:00 AM – 11:00 PM. Home-made style family meals, bulk party orders, and takeaway packs available on call or WhatsApp (+91 72269 78918).',
     footerCardTitle: 'Visit Arman Chicken Point',
-    footerCardSubtitle: 'Sihor · Fresh food & fast takeaway',
+    footerCardSubtitle: 'Sihor · Ghar jaisa home-made non-veg',
     adminPin: '7891',
   },
-  categories: [
-    'Tandoori & Grill',
-    'Crispy Fried',
-    'Biryani & Rice',
-    'Gravy & Curries',
-    'Rolls & Combos',
-  ],
+  categories: ['Non-Veg Specials', 'Biryani & Fry', 'Rotla & Roti', 'Chhaas & Papad'],
   menu: [
     {
-      id: 'item-1',
-      name: 'Arman Special Tandoori Chicken',
-      category: 'Tandoori & Grill',
-      price: 360,
-      halfPrice: 190,
+      id: 'item-mutton',
+      name: 'Mutton',
+      category: 'Non-Veg Specials',
+      price: 380,
+      halfPrice: 200,
       portionLabel: 'Half / Full',
       description:
-        'Whole chicken marinated overnight in yogurt, Kashmiri chili, and roasted spices, charred over live charcoal with butter.',
-      image: GENERATED_IMAGES.tandooriGrill,
+        'Home-made style tender mutton slow-cooked in rich ghar ka masala gravy with fresh ginger, garlic, and whole spices.',
+      image: GENERATED_IMAGES.muttonCurry,
       spiceLevel: 'Medium',
       isBestseller: true,
       isAvailable: true,
     },
     {
-      id: 'item-2',
-      name: 'Smoky Chicken Tikka Platter',
-      category: 'Tandoori & Grill',
-      price: 240,
-      portionLabel: '8 Pcs',
+      id: 'item-jhinga',
+      name: 'Jhinga',
+      category: 'Non-Veg Specials',
+      price: 360,
+      halfPrice: 200,
+      portionLabel: 'Half / Full',
       description:
-        'Juicy boneless chicken cubes skewered with bell peppers and onions, served hot with mint chutney and lime.',
-      image: GENERATED_IMAGES.tandooriGrill,
-      spiceLevel: 'Medium',
-      isBestseller: true,
-      isAvailable: true,
-    },
-    {
-      id: 'item-3',
-      name: 'Crispy Fried Chicken Bucket',
-      category: 'Crispy Fried',
-      price: 290,
-      halfPrice: 160,
-      portionLabel: '4 Pcs / 8 Pcs',
-      description:
-        'Extra-crunchy seasoned drumsticks and wings fried golden brown, paired with signature spicy garlic dip.',
-      image: GENERATED_IMAGES.crispyFried,
-      spiceLevel: 'Mild',
-      isBestseller: true,
-      isAvailable: true,
-    },
-    {
-      id: 'item-4',
-      name: 'Spicy Chicken Lollypop',
-      category: 'Crispy Fried',
-      price: 210,
-      portionLabel: '6 Pcs',
-      description:
-        'Crispy chicken wings tossed in fiery Schezwan garlic glaze and toasted sesame seeds.',
-      image: GENERATED_IMAGES.crispyFried,
+        'Fresh coastal jhinga (prawns) cooked home-style with caramelized onions, garlic, tomatoes, and traditional Kathiyawadi spices.',
+      image: GENERATED_IMAGES.jhingaPrawns,
       spiceLevel: 'Spicy',
+      isBestseller: true,
+      isAvailable: true,
+    },
+    {
+      id: 'item-machhi',
+      name: 'Machhi',
+      category: 'Non-Veg Specials',
+      price: 280,
+      halfPrice: 160,
+      portionLabel: 'Half / Full',
+      description:
+        'Fresh fish (machhi) prepared in authentic home-made style curry or crisp tawa fry with lemon and curry leaves.',
+      image: GENERATED_IMAGES.machhiFish,
+      spiceLevel: 'Medium',
       isBestseller: false,
       isAvailable: true,
     },
     {
-      id: 'item-5',
-      name: 'Royal Chicken Dum Biryani',
-      category: 'Biryani & Rice',
+      id: 'item-chicken',
+      name: 'Chicken',
+      category: 'Non-Veg Specials',
+      price: 250,
+      halfPrice: 140,
+      portionLabel: 'Half / Full',
+      description:
+        'Ghar jaisa desi chicken masala simmered in homestyle onion-tomato gravy — pairs best with Bajra Rotla or Roti.',
+      image: GENERATED_IMAGES.butterChicken,
+      spiceLevel: 'Medium',
+      isBestseller: true,
+      isAvailable: true,
+    },
+    {
+      id: 'item-chicken-biryani',
+      name: 'Chicken Biryani',
+      category: 'Biryani & Fry',
       price: 220,
       halfPrice: 130,
       portionLabel: 'Half / Full',
       description:
-        'Long-grain saffron basmati rice slow-cooked on dum with tender spiced chicken, crispy birista onions, and cool raita.',
+        'Fragrant basmati rice slow-cooked home-style with juicy spiced chicken pieces, caramelized birista, and cool raita.',
       image: GENERATED_IMAGES.chickenBiryani,
       spiceLevel: 'Medium',
       isBestseller: true,
       isAvailable: true,
     },
     {
-      id: 'item-6',
-      name: 'Tandoori Chicken Tikka Biryani',
-      category: 'Biryani & Rice',
-      price: 260,
-      portionLabel: 'Full Handi',
+      id: 'item-chicken-leg-piece',
+      name: 'Chicken Leg Piece',
+      category: 'Biryani & Fry',
+      price: 220,
+      halfPrice: 120,
+      portionLabel: '1 Pc / 2 Pcs',
       description:
-        'Charcoal-roasted chicken tikka layered inside fragrant spiced biryani rice with fresh mint.',
-      image: GENERATED_IMAGES.chickenBiryani,
+        'Juicy whole chicken leg piece marinated in home-made spices and roasted/fried crisp with mint chutney and onion.',
+      image: GENERATED_IMAGES.tandooriGrill,
       spiceLevel: 'Spicy',
-      isBestseller: false,
+      isBestseller: true,
       isAvailable: true,
     },
     {
-      id: 'item-7',
-      name: 'Butter Chicken Masala & Garlic Naan',
-      category: 'Gravy & Curries',
-      price: 270,
-      portionLabel: 'Bowl + 2 Naan',
+      id: 'item-chicken-dana',
+      name: 'Chicken Dana',
+      category: 'Biryani & Fry',
+      price: 240,
+      halfPrice: 130,
+      portionLabel: 'Half / Full',
       description:
-        'Velvety tomato-cashew gravy simmered with tandoori chicken pieces, finished with fresh cream and 2 butter garlic naans.',
-      image: GENERATED_IMAGES.butterChicken,
+        'Crunchy, masala-coated boneless chicken dana fried golden and tossed with desi spice mix and lemon.',
+      image: GENERATED_IMAGES.crispyFried,
+      spiceLevel: 'Spicy',
+      isBestseller: true,
+      isAvailable: true,
+    },
+    {
+      id: 'item-rotla',
+      name: 'Rotla',
+      category: 'Rotla & Roti',
+      price: 30,
+      portionLabel: '1 Pc · Bajra Rotla',
+      description:
+        'Hot hand-patted desi bajra rotla served fresh from the tawa — the classic Kathiyawadi partner for Mutton, Jhinga & Chicken.',
+      image: GENERATED_IMAGES.bajraRotlaRoti,
       spiceLevel: 'Mild',
       isBestseller: true,
       isAvailable: true,
     },
     {
-      id: 'item-8',
-      name: 'Arman Kadai Chicken',
-      category: 'Gravy & Curries',
-      price: 250,
-      portionLabel: 'Full Plate',
+      id: 'item-roti',
+      name: 'Roti',
+      category: 'Rotla & Roti',
+      price: 15,
+      portionLabel: '1 Pc · Tawa Roti',
       description:
-        'Rich homestyle chicken cooked with crushed coriander seeds, ginger juliennes, tomatoes, and green chilies.',
-      image: GENERATED_IMAGES.butterChicken,
-      spiceLevel: 'Spicy',
+        'Soft, fresh whole-wheat ghar jaisi tawa roti served hot alongside your non-veg curry.',
+      image: GENERATED_IMAGES.bajraRotlaRoti,
+      spiceLevel: 'Mild',
       isBestseller: false,
       isAvailable: true,
     },
     {
-      id: 'item-9',
-      name: 'Loaded Chicken Tikka Roll',
-      category: 'Rolls & Combos',
-      price: 120,
-      portionLabel: 'Jumbo Wrap',
+      id: 'item-chhaas',
+      name: 'Chhaas',
+      category: 'Chhaas & Papad',
+      price: 25,
+      portionLabel: '1 Glass',
       description:
-        'Warm flaky paratha stuffed with smoky chicken tikka, crunchy onions, mint mayo, and chaat masala.',
-      image: GENERATED_IMAGES.tandooriGrill,
-      spiceLevel: 'Medium',
+        'Chilled home-made masala chhaas (buttermilk) topped with roasted jeera, black salt, and fresh mint.',
+      image: GENERATED_IMAGES.chhaasPapad,
+      spiceLevel: 'Mild',
       isBestseller: false,
       isAvailable: true,
     },
     {
-      id: 'item-10',
-      name: 'Arman Family Feast Combo',
-      category: 'Rolls & Combos',
-      price: 699,
-      portionLabel: 'Serves 4',
+      id: 'item-papad',
+      name: 'Papad',
+      category: 'Chhaas & Papad',
+      price: 20,
+      portionLabel: '1 Pc',
       description:
-        '1 Full Tandoori Chicken, 1 Full Dum Biryani, 4 Crispy Drumsticks, 2 Garlic Naan, chutneys, and soft drinks.',
-      image: GENERATED_IMAGES.chickenBiryani,
-      spiceLevel: 'Medium',
-      isBestseller: true,
+        'Crispy roasted urad papad served fresh with every home-style non-veg thali or dish.',
+      image: GENERATED_IMAGES.chhaasPapad,
+      spiceLevel: 'Mild',
+      isBestseller: false,
       isAvailable: true,
     },
   ],
   gallery: [
     {
       id: 'gal-1',
-      caption: 'Live Tandoor',
-      image: GENERATED_IMAGES.tandooriGrill,
+      caption: 'Home-Style Mutton Handi',
+      image: GENERATED_IMAGES.muttonCurry,
     },
     {
       id: 'gal-2',
-      caption: 'Crispy Fry Counter',
-      image: GENERATED_IMAGES.crispyFried,
+      caption: 'Fresh Jhinga Masala',
+      image: GENERATED_IMAGES.jhingaPrawns,
     },
     {
       id: 'gal-3',
-      caption: 'Dum Biryani Handi',
-      image: GENERATED_IMAGES.chickenBiryani,
+      caption: 'Machhi Fry & Curry',
+      image: GENERATED_IMAGES.machhiFish,
     },
     {
       id: 'gal-4',
-      caption: 'Dining & Order Counter',
-      image: GENERATED_IMAGES.diningCounter,
+      caption: 'Desi Bajra Rotla & Roti',
+      image: GENERATED_IMAGES.bajraRotlaRoti,
     },
     {
       id: 'gal-5',
-      caption: 'Rich Gravy & Naan',
-      image: GENERATED_IMAGES.butterChicken,
+      caption: 'Chicken Biryani & Dana',
+      image: GENERATED_IMAGES.chickenBiryani,
+    },
+    {
+      id: 'gal-6',
+      caption: 'Dining & Order Counter',
+      image: GENERATED_IMAGES.diningCounter,
+    },
+  ],
+  features: [],
+  reviews: [
+    {
+      id: 'rev-1',
+      author: 'Sohil Pathan',
+      rating: 5,
+      comment:
+        'Bilkul ghar jaisa swad! Mutton aur Bajra Rotla combo Tana Road Sihor mein sabse best hai.',
+      dateLabel: 'Sihor Local',
+    },
+    {
+      id: 'rev-2',
+      author: 'Imranbhai Vora',
+      rating: 5,
+      comment:
+        'Jhinga, Machhi aur Chicken Dana ekdum fresh aur home-made style milta hai. Chhaas & Papad ke sath mazaa aa jata hai.',
+      dateLabel: 'Verified Guest',
     },
   ],
   inquiries: [],

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { MessageCircle, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { MenuItem } from '../data/defaultRestaurantData';
 import { DishImage } from './DishImage';
@@ -38,8 +39,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [orderType, setOrderType] = useState<'Takeaway' | 'Dine-in' | 'Delivery'>('Takeaway');
   const [notes, setNotes] = useState('');
 
-  if (!open) return null;
-
   const subtotal = cart.reduce((sum, entry) => sum + entry.unitPrice * entry.quantity, 0);
   const totalCount = cart.reduce((sum, entry) => sum + entry.quantity, 0);
 
@@ -67,13 +66,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]">
-      <div
-        className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your Order Bag"
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Your Order Bag"
+            onClick={(e) => e.stopPropagation()}
+          >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E6E2DD]">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5 text-[#C4122F]" />
@@ -251,7 +264,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </button>
           </div>
         )}
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

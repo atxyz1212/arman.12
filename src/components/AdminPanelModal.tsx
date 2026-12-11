@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
   KeyRound,
+  Layers,
   LocateFixed,
   LogOut,
   MapPin,
@@ -12,36 +15,47 @@ import {
   Save,
   Settings,
   ShieldCheck,
+  Star,
   Store,
   Trash2,
+  Upload,
   Utensils,
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_RESTAURANT_DATA,
   GENERATED_IMAGES,
+  type CustomerReview,
+  type FeatureHighlight,
   type GalleryItem,
   type MenuItem,
   type RestaurantData,
 } from '../data/defaultRestaurantData';
 import { DishImage } from './DishImage';
+import { compressImageFile } from '../utils/imageUpload';
 
 interface AdminPanelModalProps {
   open: boolean;
   onClose: () => void;
-  publicData: Omit<RestaurantData, 'inquiries'> & { inquiries?: RestaurantData['inquiries'] };
+  publicData: RestaurantData;
   onDataSaved: (updated: RestaurantData) => void;
   onResetDefaults: (pin: string) => Promise<RestaurantData | null>;
 }
 
-type AdminTab = 'menu' | 'store' | 'location' | 'gallery' | 'inquiries';
+type AdminTab = 'menu' | 'store' | 'features' | 'location' | 'gallery' | 'inquiries';
 
 const PHOTO_PRESETS = [
-  { label: 'Storefront', url: GENERATED_IMAGES.heroStorefront },
-  { label: 'Tandoori & Grill', url: GENERATED_IMAGES.tandooriGrill },
-  { label: 'Crispy Fried', url: GENERATED_IMAGES.crispyFried },
+  { label: 'Mutton', url: GENERATED_IMAGES.muttonCurry },
+  { label: 'Jhinga', url: GENERATED_IMAGES.jhingaPrawns },
+  { label: 'Machhi', url: GENERATED_IMAGES.machhiFish },
+  { label: 'Chicken Masala', url: GENERATED_IMAGES.butterChicken },
   { label: 'Chicken Biryani', url: GENERATED_IMAGES.chickenBiryani },
-  { label: 'Dining & Counter', url: GENERATED_IMAGES.diningCounter },
-  { label: 'Butter Chicken & Naan', url: GENERATED_IMAGES.butterChicken },
+  { label: 'Leg Piece', url: GENERATED_IMAGES.tandooriGrill },
+  { label: 'Chicken Dana', url: GENERATED_IMAGES.crispyFried },
+  { label: 'Rotla & Roti', url: GENERATED_IMAGES.bajraRotlaRoti },
+  { label: 'Chhaas & Papad', url: GENERATED_IMAGES.chhaasPapad },
+  { label: 'Storefront', url: GENERATED_IMAGES.heroStorefront },
+  { label: 'Dining Counter', url: GENERATED_IMAGES.diningCounter },
 ];
 
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
@@ -52,6 +66,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onResetDefaults,
 }) => {
   const [pinInput, setPinInput] = useState('');
+  const [showLoginPin, setShowLoginPin] = useState(false);
   const [activePin, setActivePin] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -60,6 +75,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>('menu');
   const [saving, setSaving] = useState(false);
   const [saveBanner, setSaveBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // New category input
   const [newCategory, setNewCategory] = useState('');
@@ -70,29 +87,58 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   // New gallery item
   const [newGalCaption, setNewGalCaption] = useState('');
-  const [newGalImage, setNewGalImage] = useState(GENERATED_IMAGES.tandooriGrill);
+  const [newGalImage, setNewGalImage] = useState(GENERATED_IMAGES.muttonCurry);
 
-  // New PIN input
+  // New feature highlight
+  const [newFeatTitle, setNewFeatTitle] = useState('');
+  const [newFeatDesc, setNewFeatDesc] = useState('');
+  const [newFeatIcon, setNewFeatIcon] = useState<FeatureHighlight['icon']>('sparkles');
+
+  // New review
+  const [newRevAuthor, setNewRevAuthor] = useState('');
+  const [newRevComment, setNewRevComment] = useState('');
+  const [newRevRating, setNewRevRating] = useState(5);
+
+  // Change PIN inputs
   const [newPinValue, setNewPinValue] = useState('');
+  const [confirmPinValue, setConfirmPinValue] = useState('');
+  const [showNewPin, setShowNewPin] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setAuthError(null);
       setSaveBanner(null);
+      setErrorBanner(null);
     }
   }, [open]);
 
   if (!open) return null;
 
+  const normalizeData = (raw: Partial<RestaurantData>): RestaurantData => ({
+    settings: {
+      ...DEFAULT_RESTAURANT_DATA.settings,
+      ...(raw.settings || {}),
+    },
+    categories: Array.isArray(raw.categories) ? raw.categories : DEFAULT_RESTAURANT_DATA.categories,
+    menu: Array.isArray(raw.menu) ? raw.menu : DEFAULT_RESTAURANT_DATA.menu,
+    gallery: Array.isArray(raw.gallery) ? raw.gallery : DEFAULT_RESTAURANT_DATA.gallery,
+    features: Array.isArray(raw.features) ? raw.features : DEFAULT_RESTAURANT_DATA.features,
+    reviews: Array.isArray(raw.reviews) ? raw.reviews : DEFAULT_RESTAURANT_DATA.reviews,
+    inquiries: Array.isArray(raw.inquiries) ? raw.inquiries : [],
+  });
+
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
+    const enteredPin = pinInput.trim();
+    if (!enteredPin) return;
+
     setVerifying(true);
     setAuthError(null);
     try {
       const res = await fetch('/api/admin/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: pinInput.trim() }),
+        body: JSON.stringify({ pin: enteredPin }),
       });
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
@@ -100,69 +146,102 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       }
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setAuthError(json.error || 'Incorrect Admin PIN');
+        setAuthError(json.error || 'Incorrect Admin Password / PIN');
         setVerifying(false);
         return;
       }
-      setActivePin(pinInput.trim());
-      setDraft(structuredClone(json.data as RestaurantData));
-      setNewPinValue((json.data as RestaurantData).settings.adminPin || '7891');
+      const verifiedData = normalizeData(json.data as RestaurantData);
+      setActivePin(verifiedData.settings.adminPin || enteredPin);
+      setDraft(structuredClone(verifiedData));
+      onDataSaved(verifiedData);
+      setNewPinValue('');
+      setConfirmPinValue('');
       setPinInput('');
     } catch {
-      // Local fallback check if API is unreachable (e.g. Cloudflare Pages static hosting)
-      const fallbackPin = publicData.settings.adminPin || '7891';
-      if (pinInput.trim() === fallbackPin) {
-        setActivePin(pinInput.trim());
-        setDraft({
+      // Static host fallback (e.g. Cloudflare Pages / offline)
+      const fallbackPin = (publicData.settings.adminPin || '7891').trim();
+      if (enteredPin === fallbackPin) {
+        const localData = normalizeData({
+          ...publicData,
           settings: { ...publicData.settings, adminPin: fallbackPin },
-          categories: [...publicData.categories],
-          menu: [...publicData.menu],
-          gallery: [...publicData.gallery],
-          inquiries: publicData.inquiries || [],
         });
-        setNewPinValue(fallbackPin);
+        setActivePin(fallbackPin);
+        setDraft(structuredClone(localData));
+        setNewPinValue('');
+        setConfirmPinValue('');
         setPinInput('');
       } else {
-        setAuthError('Incorrect Admin PIN');
+        setAuthError('Incorrect Admin Password / PIN');
       }
     } finally {
       setVerifying(false);
     }
   };
 
-  const persistDraft = async (nextDraft: RestaurantData, message = 'Changes saved live') => {
-    if (!activePin) return;
+  const persistDraft = async (
+    nextDraft: RestaurantData,
+    message = 'Changes saved live',
+    pinOverride?: string
+  ): Promise<boolean> => {
+    const authPinToUse = (pinOverride ?? activePin ?? '').trim();
+    if (!authPinToUse) return false;
+
     setSaving(true);
     setSaveBanner(null);
+    setErrorBanner(null);
     try {
       const res = await fetch('/api/admin/data', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'x-admin-pin': activePin,
+          'x-admin-pin': authPinToUse,
         },
         body: JSON.stringify(nextDraft),
       });
       const contentType = res.headers.get('content-type') || '';
       if (res.ok && contentType.includes('application/json')) {
         const json = await res.json();
-        const saved = json.data as RestaurantData;
+        const saved = normalizeData(json.data as RestaurantData);
         setDraft(structuredClone(saved));
         setActivePin(saved.settings.adminPin);
         onDataSaved(saved);
         setSaveBanner(message);
-      } else {
-        // Static host fallback (Cloudflare Pages / localStorage)
-        setActivePin(nextDraft.settings.adminPin);
-        onDataSaved(nextDraft);
-        setSaveBanner(message);
+        return true;
       }
+      if (res.status === 401) {
+        setErrorBanner('Session expired or PIN changed. Please lock and log in again.');
+        return false;
+      }
+      // Static host fallback (Cloudflare Pages / localStorage)
+      setActivePin(nextDraft.settings.adminPin);
+      onDataSaved(nextDraft);
+      setSaveBanner(message);
+      return true;
     } catch {
       setActivePin(nextDraft.settings.adminPin);
       onDataSaved(nextDraft);
       setSaveBanner(message);
+      return true;
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleImageFileChange = async (
+    file: File | undefined,
+    onLoaded: (dataUrl: string) => void
+  ) => {
+    if (!file) return;
+    setUploadingImage(true);
+    setErrorBanner(null);
+    try {
+      const compressed = await compressImageFile(file, 960, 0.8);
+      onLoaded(compressed);
+      setSaveBanner('Photo loaded! Tap Save / Update to publish on the website.');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to process photo.');
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -172,12 +251,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     setEditingItem({
       id: `item-${Date.now()}`,
       name: '',
-      category: draft.categories[0] || 'Tandoori & Grill',
+      category: draft.categories[0] || 'Non-Veg Specials',
       price: 200,
       halfPrice: undefined,
-      portionLabel: 'Full Plate',
+      portionLabel: 'Half / Full',
       description: '',
-      image: GENERATED_IMAGES.tandooriGrill,
+      image: GENERATED_IMAGES.muttonCurry,
       spiceLevel: 'Medium',
       isBestseller: false,
       isAvailable: true,
@@ -185,7 +264,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   };
 
   const handleSaveDish = () => {
-    if (!draft || !editingItem || !editingItem.name.trim()) return;
+    if (!draft || !editingItem) return;
+    if (!editingItem.name.trim()) {
+      setErrorBanner('Please enter a Dish Name before saving.');
+      return;
+    }
     const cleanedItem: MenuItem = {
       ...editingItem,
       name: editingItem.name.trim(),
@@ -250,22 +333,31 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   const handleDetectStoreCoords = () => {
     if (!draft || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((pos) => {
-      const nextDraft = {
-        ...draft,
-        settings: {
-          ...draft.settings,
-          latitude: Number(pos.coords.latitude.toFixed(6)),
-          longitude: Number(pos.coords.longitude.toFixed(6)),
-        },
-      };
-      setDraft(nextDraft);
-      setSaveBanner('Detected device GPS coordinates — click Save Changes to publish.');
-    });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const nextDraft = {
+          ...draft,
+          settings: {
+            ...draft.settings,
+            latitude: Number(pos.coords.latitude.toFixed(6)),
+            longitude: Number(pos.coords.longitude.toFixed(6)),
+          },
+        };
+        setDraft(nextDraft);
+        setSaveBanner('Detected device GPS coordinates — click Save Location Settings to publish.');
+      },
+      () => {
+        setErrorBanner('Could not access GPS permission. You can enter coordinates manually.');
+      }
+    );
   };
 
   const handleAddGallery = () => {
-    if (!draft || !newGalCaption.trim()) return;
+    if (!draft) return;
+    if (!newGalCaption.trim()) {
+      setErrorBanner('Please enter a caption for the gallery photo.');
+      return;
+    }
     const newItem: GalleryItem = {
       id: `gal-${Date.now()}`,
       caption: newGalCaption.trim(),
@@ -284,24 +376,100 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     void persistDraft(nextDraft, 'Gallery photo removed');
   };
 
-  const handleUpdatePin = () => {
-    if (!draft || newPinValue.trim().length < 4) return;
-    const nextDraft = {
+  const handleAddFeature = () => {
+    if (!draft) return;
+    if (!newFeatTitle.trim()) {
+      setErrorBanner('Please enter a feature title.');
+      return;
+    }
+    const newFeature: FeatureHighlight = {
+      id: `feat-${Date.now()}`,
+      title: newFeatTitle.trim(),
+      description: newFeatDesc.trim() || 'Freshly served at Arman Chicken Point.',
+      icon: newFeatIcon,
+    };
+    const nextDraft = { ...draft, features: [...draft.features, newFeature] };
+    setDraft(nextDraft);
+    setNewFeatTitle('');
+    setNewFeatDesc('');
+    void persistDraft(nextDraft, 'Website feature added');
+  };
+
+  const handleDeleteFeature = (id: string) => {
+    if (!draft) return;
+    const nextDraft = { ...draft, features: draft.features.filter((f) => f.id !== id) };
+    setDraft(nextDraft);
+    void persistDraft(nextDraft, 'Website feature removed');
+  };
+
+  const handleAddReview = () => {
+    if (!draft) return;
+    if (!newRevAuthor.trim() || !newRevComment.trim()) {
+      setErrorBanner('Please enter customer name and review comment.');
+      return;
+    }
+    const review: CustomerReview = {
+      id: `rev-${Date.now()}`,
+      author: newRevAuthor.trim(),
+      rating: newRevRating,
+      comment: newRevComment.trim(),
+      dateLabel: 'Verified Guest',
+    };
+    const nextDraft = { ...draft, reviews: [review, ...draft.reviews] };
+    setDraft(nextDraft);
+    setNewRevAuthor('');
+    setNewRevComment('');
+    void persistDraft(nextDraft, 'Customer review added');
+  };
+
+  const handleDeleteReview = (id: string) => {
+    if (!draft) return;
+    const nextDraft = { ...draft, reviews: draft.reviews.filter((r) => r.id !== id) };
+    setDraft(nextDraft);
+    void persistDraft(nextDraft, 'Review removed');
+  };
+
+  const handleUpdatePin = async () => {
+    if (!draft) return;
+    const cleanNew = newPinValue.trim();
+    const cleanConfirm = confirmPinValue.trim();
+    setErrorBanner(null);
+
+    if (cleanNew.length < 4) {
+      setErrorBanner('New Password / PIN must be at least 4 characters.');
+      return;
+    }
+    if (cleanConfirm && cleanNew !== cleanConfirm) {
+      setErrorBanner('New Password and Confirm Password do not match.');
+      return;
+    }
+
+    const oldPin = activePin || draft.settings.adminPin;
+    const nextDraft: RestaurantData = {
       ...draft,
       settings: {
         ...draft.settings,
-        adminPin: newPinValue.trim(),
+        adminPin: cleanNew,
       },
     };
     setDraft(nextDraft);
-    void persistDraft(nextDraft, 'Admin PIN updated');
+    const ok = await persistDraft(nextDraft, 'Admin Password / PIN updated successfully', oldPin);
+    if (ok) {
+      setActivePin(cleanNew);
+      setNewPinValue('');
+      setConfirmPinValue('');
+    }
   };
 
   const handleResetAll = async () => {
     if (!activePin) return;
     const resetData = await onResetDefaults(activePin);
     if (resetData) {
-      setDraft(structuredClone(resetData));
+      const normalized = normalizeData(resetData);
+      setDraft(structuredClone(normalized));
+      setActivePin(normalized.settings.adminPin);
+      setNewPinValue('');
+      setConfirmPinValue('');
       setSaveBanner('Restored default restaurant settings and menu');
     }
   };
@@ -323,7 +491,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 Admin Control Panel
               </h2>
               <p className="text-[11px] sm:text-xs text-[#C7BFB3] truncate">
-                Menu, status, live location & gallery
+                Full control: photos, menu, features, location & password
               </p>
             </div>
           </div>
@@ -365,24 +533,34 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <div className="text-center">
                 <h3 className="font-display text-xl font-bold text-[#1E1B18]">Owner Access</h3>
                 <p className="text-xs text-[#6B6259] mt-1">
-                  Enter your Admin PIN to edit menu prices, live status, location, and photos.
+                  Enter your Admin Password or PIN to manage your restaurant website.
                 </p>
               </div>
 
               <div>
                 <label htmlFor="admin-pin-input" className="block text-xs font-semibold text-[#47403A] mb-1">
-                  Admin PIN
+                  Admin Password / PIN
                 </label>
-                <input
-                  id="admin-pin-input"
-                  type="password"
-                  inputMode="numeric"
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="Enter 4-digit PIN"
-                  autoFocus
-                  className="w-full px-3.5 py-3 text-base sm:text-sm rounded-xl border border-[#D8D1C9] focus:outline-none focus:border-[#C4122F] tracking-widest"
-                />
+                <div className="relative">
+                  <input
+                    id="admin-pin-input"
+                    type={showLoginPin ? 'text' : 'password'}
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value)}
+                    placeholder="Enter Password or PIN"
+                    autoFocus
+                    autoComplete="current-password"
+                    className="w-full pl-3.5 pr-11 py-3 text-base sm:text-sm rounded-xl border border-[#D8D1C9] focus:outline-none focus:border-[#C4122F]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPin((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#6B6259] hover:text-[#1E1B18] cursor-pointer"
+                    aria-label={showLoginPin ? 'Hide password' : 'Show password'}
+                  >
+                    {showLoginPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               {authError && (
@@ -406,11 +584,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             <div className="border-b border-[#E6E2DD] bg-[#FAF9F7] px-3 sm:px-4 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
               {(
                 [
-                  { id: 'menu', label: 'Menu & Prices', icon: Utensils },
-                  { id: 'store', label: 'Store & Status', icon: Store },
+                  { id: 'menu', label: 'Menu & Dishes', icon: Utensils },
+                  { id: 'store', label: 'Store & Photo', icon: Store },
+                  { id: 'features', label: 'Website Features', icon: Layers },
                   { id: 'location', label: 'Live Location', icon: MapPin },
                   { id: 'gallery', label: 'Gallery Photos', icon: ImageIcon },
-                  { id: 'inquiries', label: 'Inquiries & PIN', icon: Settings },
+                  { id: 'inquiries', label: 'Password & Inbox', icon: Settings },
                 ] as const
               ).map(({ id, label, icon: Icon }) => (
                 <button
@@ -435,15 +614,28 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             </div>
 
             {saveBanner && (
-              <div className="bg-[#ECFDF5] border-b border-[#A7F3D0] text-[#065F46] px-5 py-2 text-xs font-medium flex items-center justify-between shrink-0">
+              <div className="bg-[#ECFDF5] border-b border-[#A7F3D0] text-[#065F46] px-4 sm:px-5 py-2 text-xs font-medium flex items-center justify-between gap-2 shrink-0">
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-4 h-4" />
-                  {saveBanner}
+                  <Check className="w-4 h-4 shrink-0" />
+                  <span>{saveBanner}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setSaveBanner(null)}
-                  className="text-[#065F46] hover:underline cursor-pointer"
+                  className="text-[#065F46] hover:underline cursor-pointer shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {errorBanner && (
+              <div className="bg-[#FEF2F2] border-b border-[#FECACA] text-[#991B1B] px-4 sm:px-5 py-2 text-xs font-medium flex items-center justify-between gap-2 shrink-0">
+                <span>{errorBanner}</span>
+                <button
+                  type="button"
+                  onClick={() => setErrorBanner(null)}
+                  className="text-[#991B1B] hover:underline cursor-pointer shrink-0"
                 >
                   Dismiss
                 </button>
@@ -451,8 +643,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             )}
 
             {/* Main Admin Scroll Area */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-6">
-              {/* TAB 1: MENU & PRICES */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6">
+              {/* TAB 1: MENU & DISHES */}
               {activeTab === 'menu' && (
                 <div className="space-y-6">
                   {/* Categories Manager */}
@@ -484,7 +676,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         value={newCategory}
                         onChange={(e) => setNewCategory(e.target.value)}
                         placeholder="Add new category (e.g. Cold Drinks)"
-                        className="flex-1 px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white focus:outline-none focus:border-[#1E1B18]"
+                        className="flex-1 px-3 py-2 text-base sm:text-xs rounded-lg border border-[#D8D1C9] bg-white focus:outline-none focus:border-[#1E1B18]"
                       />
                       <button
                         type="button"
@@ -492,7 +684,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#1E1B18] text-white text-xs font-semibold hover:bg-[#332E2A] cursor-pointer whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Add Category</span>
+                        <span>Add</span>
                       </button>
                     </div>
                   </div>
@@ -526,7 +718,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             value={editingItem.name}
                             onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
                             placeholder="e.g. Chicken Angara Tikka"
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                            className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                           />
                         </div>
                         <div>
@@ -538,7 +730,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             onChange={(e) =>
                               setEditingItem({ ...editingItem, category: e.target.value })
                             }
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                            className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
                           >
                             {draft.categories.map((c) => (
                               <option key={c} value={c}>
@@ -559,7 +751,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             onChange={(e) =>
                               setEditingItem({ ...editingItem, price: Number(e.target.value) })
                             }
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] tabular-nums"
+                            className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] tabular-nums"
                           />
                         </div>
 
@@ -578,7 +770,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                               })
                             }
                             placeholder="Leave empty if single size"
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] tabular-nums"
+                            className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] tabular-nums"
                           />
                         </div>
 
@@ -593,7 +785,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                               setEditingItem({ ...editingItem, portionLabel: e.target.value })
                             }
                             placeholder="e.g. Half / Full or 6 Pcs"
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                            className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                           />
                         </div>
 
@@ -609,7 +801,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                 spiceLevel: e.target.value as MenuItem['spiceLevel'],
                               })
                             }
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                            className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
                           >
                             <option value="Mild">Mild</option>
                             <option value="Medium">Medium</option>
@@ -629,37 +821,70 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             setEditingItem({ ...editingItem, description: e.target.value })
                           }
                           placeholder="Short appetizing dish description..."
-                          className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                          className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                         />
                       </div>
 
-                      <div className="space-y-2">
-                        <label className="block text-xs font-semibold text-[#47403A]">
-                          Photo (Choose preset or paste custom image URL)
-                        </label>
-                        <div className="flex flex-wrap gap-1.5">
-                          {PHOTO_PRESETS.map((p) => (
-                            <button
-                              key={p.label}
-                              type="button"
-                              onClick={() => setEditingItem({ ...editingItem, image: p.url })}
-                              className={`px-2.5 py-1 rounded-lg text-xs border cursor-pointer ${
-                                editingItem.image === p.url
-                                  ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
-                                  : 'bg-[#FAF9F7] text-[#47403A] border-[#D8D1C9]'
-                              }`}
-                            >
-                              {p.label}
-                            </button>
-                          ))}
+                      {/* Real Photo Upload + Preset + URL */}
+                      <div className="space-y-2.5 p-3 rounded-xl bg-[#FAF9F7] border border-[#E6E2DD]">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <label className="block text-xs font-semibold text-[#1E1B18]">
+                            Dish Photo (Upload real photo or pick preset)
+                          </label>
+                          <label className="inline-flex items-center justify-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>{uploadingImage ? 'Loading...' : 'Upload Dish Photo'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) =>
+                                void handleImageFileChange(e.target.files?.[0], (url) =>
+                                  setEditingItem((curr) => (curr ? { ...curr, image: url } : curr))
+                                )
+                              }
+                            />
+                          </label>
                         </div>
-                        <input
-                          type="text"
-                          value={editingItem.image}
-                          onChange={(e) => setEditingItem({ ...editingItem, image: e.target.value })}
-                          placeholder="Image path or URL"
-                          className="w-full px-3 py-2 text-xs rounded-lg border border-[#D8D1C9]"
-                        />
+
+                        <div className="flex items-center gap-3">
+                          <DishImage
+                            src={editingItem.image}
+                            alt={editingItem.name || 'Dish Preview'}
+                            className="w-16 h-16 rounded-lg object-cover border border-[#D8D1C9] shrink-0"
+                          />
+                          <div className="flex-1 min-w-0 space-y-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              {PHOTO_PRESETS.map((p) => (
+                                <button
+                                  key={p.label}
+                                  type="button"
+                                  onClick={() => setEditingItem({ ...editingItem, image: p.url })}
+                                  className={`px-2 py-1 rounded-lg text-[11px] border cursor-pointer ${
+                                    editingItem.image === p.url
+                                      ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
+                                      : 'bg-white text-[#47403A] border-[#D8D1C9]'
+                                  }`}
+                                >
+                                  {p.label}
+                                </button>
+                              ))}
+                            </div>
+                            <input
+                              type="text"
+                              value={
+                                editingItem.image.startsWith('data:')
+                                  ? 'Uploaded custom photo'
+                                  : editingItem.image
+                              }
+                              onChange={(e) =>
+                                setEditingItem({ ...editingItem, image: e.target.value })
+                              }
+                              placeholder="Or paste custom image URL"
+                              className="w-full px-3 py-1.5 text-xs rounded-lg border border-[#D8D1C9] bg-white"
+                            />
+                          </div>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -691,10 +916,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <button
                         type="button"
                         onClick={handleSaveDish}
-                        className="inline-flex items-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                        className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
                       >
                         <Save className="w-4 h-4" />
-                        <span>{isNewItem ? 'Publish Dish' : 'Update Dish'}</span>
+                        <span>{isNewItem ? 'Save & Publish Dish' : 'Save Dish Changes'}</span>
                       </button>
                     </div>
                   )}
@@ -708,7 +933,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <button
                         type="button"
                         onClick={handleOpenNewDish}
-                        className="inline-flex items-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl transition-colors cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Add New Dish</span>
@@ -742,7 +967,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleToggleDishFlag(item.id, 'isAvailable')}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                                 item.isAvailable
                                   ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
                                   : 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
@@ -754,7 +979,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleToggleDishFlag(item.id, 'isBestseller')}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                                 item.isBestseller
                                   ? 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]'
                                   : 'bg-[#FAF9F7] text-[#6B6259] border-[#E6E2DD]'
@@ -769,7 +994,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                 setIsNewItem(false);
                                 setEditingItem({ ...item });
                               }}
-                              className="px-3 py-1 rounded-lg text-xs font-semibold bg-[#1E1B18] text-white hover:bg-[#332E2A] cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1E1B18] text-white hover:bg-[#332E2A] cursor-pointer"
                             >
                               Edit
                             </button>
@@ -777,7 +1002,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDeleteDish(item.id)}
-                              className="p-1.5 rounded-lg text-[#8C8177] hover:text-[#C4122F] hover:bg-[#FDF2F4] cursor-pointer"
+                              className="p-2 rounded-lg text-[#8C8177] hover:text-[#C4122F] hover:bg-[#FDF2F4] cursor-pointer"
                               aria-label={`Delete ${item.name}`}
                             >
                               <Trash2 className="w-4 h-4" />
@@ -790,7 +1015,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
               )}
 
-              {/* TAB 2: STORE & STATUS */}
+              {/* TAB 2: STORE & PHOTO */}
               {activeTab === 'store' && (
                 <div className="space-y-4">
                   <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -804,19 +1029,21 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        setDraft({
+                      onClick={() => {
+                        const nextOpen = !draft.settings.isOpen;
+                        const nextDraft = {
                           ...draft,
                           settings: {
                             ...draft.settings,
-                            isOpen: !draft.settings.isOpen,
-                            statusBadgeText: !draft.settings.isOpen
+                            isOpen: nextOpen,
+                            statusBadgeText: nextOpen
                               ? 'Open now · till 11 PM'
                               : 'Closed now · Opens 11 AM',
                           },
-                        })
-                      }
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        };
+                        setDraft(nextDraft);
+                      }}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         draft.settings.isOpen
                           ? 'bg-[#22C55E] text-white'
                           : 'bg-[#C4122F] text-white'
@@ -824,6 +1051,79 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     >
                       {draft.settings.isOpen ? 'Status: OPEN NOW' : 'Status: CLOSED'}
                     </button>
+                  </div>
+
+                  {/* Upload Real Restaurant Hero Photo */}
+                  <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-[#1E1B18]">
+                          Real Restaurant Storefront Photo
+                        </h3>
+                        <p className="text-xs text-[#6B6259]">
+                          Upload your real Arman Chicken Point storefront photo from phone or gallery.
+                        </p>
+                      </div>
+                      <label className="inline-flex items-center justify-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer whitespace-nowrap">
+                        <Upload className="w-4 h-4" />
+                        <span>{uploadingImage ? 'Loading...' : 'Upload Real Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            void handleImageFileChange(e.target.files?.[0], (url) =>
+                              setDraft((curr) =>
+                                curr
+                                  ? { ...curr, settings: { ...curr.settings, heroImage: url } }
+                                  : curr
+                              )
+                            )
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                      <DishImage
+                        src={draft.settings.heroImage}
+                        alt="Storefront preview"
+                        className="w-full sm:w-32 h-28 sm:h-24 rounded-xl object-cover border border-[#D8D1C9]"
+                      />
+                      <div className="w-full flex-1 space-y-2">
+                        <input
+                          type="text"
+                          value={
+                            draft.settings.heroImage.startsWith('data:')
+                              ? 'Uploaded real restaurant photo'
+                              : draft.settings.heroImage
+                          }
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              settings: { ...draft.settings, heroImage: e.target.value },
+                            })
+                          }
+                          placeholder="Or paste custom photo URL"
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              settings: {
+                                ...draft.settings,
+                                heroImage: GENERATED_IMAGES.heroStorefront,
+                              },
+                            })
+                          }
+                          className="text-[11px] font-semibold text-[#6B6259] hover:text-[#1E1B18] cursor-pointer"
+                        >
+                          Reset to default storefront photo
+                        </button>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -840,7 +1140,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             settings: { ...draft.settings, name: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                       />
                     </div>
 
@@ -857,7 +1157,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             settings: { ...draft.settings, statusBadgeText: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                       />
                     </div>
 
@@ -874,7 +1174,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             settings: { ...draft.settings, phone: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                       />
                     </div>
 
@@ -891,7 +1191,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             settings: { ...draft.settings, whatsappNumber: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] font-mono"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] font-mono"
                       />
                     </div>
 
@@ -908,7 +1208,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             settings: { ...draft.settings, hoursSummary: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                       />
                     </div>
 
@@ -926,7 +1226,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                               settings: { ...draft.settings, promoTag: e.target.value },
                             })
                           }
-                          className="flex-1 px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                          className="flex-1 px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                         />
                         <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                           <input
@@ -959,7 +1259,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           settings: { ...draft.settings, address: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                      className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                     />
                   </div>
 
@@ -976,7 +1276,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           settings: { ...draft.settings, heroHeadline: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                      className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                     />
                   </div>
 
@@ -993,24 +1293,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           settings: { ...draft.settings, heroSubtitle: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#47403A] mb-1">
-                      Hero Storefront Photo URL
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.settings.heroImage}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          settings: { ...draft.settings, heroImage: e.target.value },
-                        })
-                      }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                      className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                     />
                   </div>
 
@@ -1027,15 +1310,15 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           settings: { ...draft.settings, brandStory: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                      className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                     />
                   </div>
 
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => void persistDraft(draft, 'Store settings saved')}
-                    className="inline-flex items-center gap-2 bg-[#C4122F] hover:bg-[#A50E27] text-white font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
+                    onClick={() => void persistDraft(draft, 'Store settings & photo saved')}
+                    className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#C4122F] hover:bg-[#A50E27] text-white font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     <span>{saving ? 'Saving...' : 'Save Store Settings'}</span>
@@ -1043,7 +1326,241 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
               )}
 
-              {/* TAB 3: LIVE LOCATION */}
+              {/* TAB 3: WEBSITE FEATURES & SECTIONS */}
+              {activeTab === 'features' && (
+                <div className="space-y-6">
+                  {/* Visual Lighting & Top Offer Strip */}
+                  <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] space-y-4">
+                    <h3 className="font-display text-sm font-bold text-[#1E1B18]">
+                      Website Lighting, Offer Banner & Sections
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {(
+                        [
+                          { key: 'warmLighting', label: 'Warm Restaurant Lighting Glow' },
+                          { key: 'announcementEnabled', label: 'Top Offer Announcement Strip' },
+                          { key: 'showMenuSection', label: 'Show Menu Section' },
+                          { key: 'enableWhatsappOrdering', label: 'Enable WhatsApp Ordering & Bag' },
+                          { key: 'showFeaturesSection', label: 'Show Restaurant Highlights' },
+                          { key: 'showLocationSection', label: 'Show Live Location Map' },
+                          { key: 'showGallerySection', label: 'Show Inside Gallery' },
+                          { key: 'showReviewsSection', label: 'Show Customer Reviews' },
+                          { key: 'showStickyBar', label: 'Show Bottom Sticky Action Bar' },
+                        ] as const
+                      ).map(({ key, label }) => (
+                        <label
+                          key={key}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-[#E6E2DD] cursor-pointer"
+                        >
+                          <span className="text-xs font-semibold text-[#1E1B18]">{label}</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(draft.settings[key])}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                settings: { ...draft.settings, [key]: e.target.checked },
+                              })
+                            }
+                            className="w-4 h-4 accent-[#C4122F]"
+                          />
+                        </label>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#47403A] mb-1">
+                        Top Offer Announcement Text
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.settings.announcementText}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            settings: { ...draft.settings, announcementText: e.target.value },
+                          })
+                        }
+                        placeholder="e.g. Today Special: Free Cold Drink on Family Combo!"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#47403A] mb-1">
+                        Delivery & Service Note
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.settings.deliveryNote}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            settings: { ...draft.settings, deliveryNote: e.target.value },
+                          })
+                        }
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void persistDraft(draft, 'Website features & toggles saved')}
+                      className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#C4122F] hover:bg-[#A50E27] text-white text-sm font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{saving ? 'Saving...' : 'Save Feature Settings'}</span>
+                    </button>
+                  </div>
+
+                  {/* Custom Feature Cards Manager */}
+                  <div className="p-4 rounded-xl border border-[#E6E2DD] bg-white space-y-4">
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-[#1E1B18]">
+                        Add Custom Website Features / Services ({draft.features.length})
+                      </h3>
+                      <p className="text-xs text-[#6B6259]">
+                        Add new features like Home Delivery, Party Catering, Family Hall, or Halal Guarantee.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        value={newFeatTitle}
+                        onChange={(e) => setNewFeatTitle(e.target.value)}
+                        placeholder="Feature Title (e.g. Free Home Delivery)"
+                        className="px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
+                      />
+                      <input
+                        type="text"
+                        value={newFeatDesc}
+                        onChange={(e) => setNewFeatDesc(e.target.value)}
+                        placeholder="Short description..."
+                        className="px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
+                      />
+                      <div className="flex gap-2">
+                        <select
+                          value={newFeatIcon}
+                          onChange={(e) =>
+                            setNewFeatIcon(e.target.value as FeatureHighlight['icon'])
+                          }
+                          className="flex-1 px-2.5 py-2 text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                        >
+                          <option value="flame">Flame</option>
+                          <option value="shield">Shield</option>
+                          <option value="clock">Fast Clock</option>
+                          <option value="truck">Delivery</option>
+                          <option value="utensils">Dining</option>
+                          <option value="sparkles">Special</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleAddFeature}
+                          className="px-3.5 py-2 rounded-lg bg-[#1E1B18] text-white text-xs font-semibold hover:bg-[#332E2A] cursor-pointer whitespace-nowrap"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {draft.features.map((feat) => (
+                        <div
+                          key={feat.id}
+                          className="flex items-start justify-between gap-2 p-3 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7]"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-xs text-[#1E1B18]">{feat.title}</p>
+                            <p className="text-[11px] text-[#5C534B] mt-0.5">{feat.description}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFeature(feat.id)}
+                            className="p-1.5 text-[#8C8177] hover:text-[#C4122F] cursor-pointer shrink-0"
+                            aria-label={`Remove feature ${feat.title}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Customer Reviews Manager */}
+                  <div className="p-4 rounded-xl border border-[#E6E2DD] bg-white space-y-4">
+                    <h3 className="font-display text-sm font-bold text-[#1E1B18]">
+                      Customer Reviews ({draft.reviews.length})
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        value={newRevAuthor}
+                        onChange={(e) => setNewRevAuthor(e.target.value)}
+                        placeholder="Customer Name"
+                        className="px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
+                      />
+                      <input
+                        type="text"
+                        value={newRevComment}
+                        onChange={(e) => setNewRevComment(e.target.value)}
+                        placeholder="Review comment..."
+                        className="px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
+                      />
+                      <div className="flex gap-2">
+                        <select
+                          value={newRevRating}
+                          onChange={(e) => setNewRevRating(Number(e.target.value))}
+                          className="flex-1 px-2.5 py-2 text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                        >
+                          <option value={5}>5 Stars</option>
+                          <option value={4}>4 Stars</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleAddReview}
+                          className="px-3.5 py-2 rounded-lg bg-[#1E1B18] text-white text-xs font-semibold hover:bg-[#332E2A] cursor-pointer whitespace-nowrap"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {draft.reviews.map((rev) => (
+                        <div
+                          key={rev.id}
+                          className="flex items-start justify-between gap-2 p-3 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7]"
+                        >
+                          <div>
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E1B18]">
+                              <span>{rev.author}</span>
+                              <span className="inline-flex items-center gap-0.5 text-[#D97706]">
+                                <Star className="w-3 h-3 fill-[#D97706]" />
+                                {rev.rating}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#5C534B] mt-0.5">{rev.comment}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteReview(rev.id)}
+                            className="p-1.5 text-[#8C8177] hover:text-[#C4122F] cursor-pointer shrink-0"
+                            aria-label={`Remove review by ${rev.author}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: LIVE LOCATION */}
               {activeTab === 'location' && (
                 <div className="space-y-4">
                   <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1058,7 +1575,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     <button
                       type="button"
                       onClick={handleDetectStoreCoords}
-                      className="inline-flex items-center gap-1.5 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl cursor-pointer whitespace-nowrap"
                     >
                       <LocateFixed className="w-4 h-4" />
                       <span>Use My Current GPS</span>
@@ -1080,7 +1597,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             settings: { ...draft.settings, latitude: Number(e.target.value) },
                           })
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] font-mono tabular-nums"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] font-mono tabular-nums"
                       />
                     </div>
                     <div>
@@ -1097,7 +1614,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             settings: { ...draft.settings, longitude: Number(e.target.value) },
                           })
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] font-mono tabular-nums"
+                        className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] font-mono tabular-nums"
                       />
                     </div>
                   </div>
@@ -1115,7 +1632,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           settings: { ...draft.settings, mapsShareUrl: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                      className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                     />
                   </div>
 
@@ -1132,7 +1649,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           settings: { ...draft.settings, landmarkStep1: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                      className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                     />
                   </div>
 
@@ -1149,7 +1666,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           settings: { ...draft.settings, landmarkStep2: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#D8D1C9]"
+                      className="w-full px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9]"
                     />
                   </div>
 
@@ -1157,7 +1674,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     type="button"
                     disabled={saving}
                     onClick={() => void persistDraft(draft, 'Live location settings saved')}
-                    className="inline-flex items-center gap-2 bg-[#C4122F] hover:bg-[#A50E27] text-white font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#C4122F] hover:bg-[#A50E27] text-white font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     <span>{saving ? 'Saving...' : 'Save Location Settings'}</span>
@@ -1165,29 +1682,54 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
               )}
 
-              {/* TAB 4: GALLERY */}
+              {/* TAB 5: GALLERY */}
               {activeTab === 'gallery' && (
                 <div className="space-y-5">
                   <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] space-y-3">
-                    <h3 className="font-display text-sm font-bold text-[#1E1B18]">
-                      Add "Inside the Restaurant" Photo
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        value={newGalCaption}
-                        onChange={(e) => setNewGalCaption(e.target.value)}
-                        placeholder="Caption (e.g. Family Seating)"
-                        className="px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] bg-white"
-                      />
-                      <input
-                        type="text"
-                        value={newGalImage}
-                        onChange={(e) => setNewGalImage(e.target.value)}
-                        placeholder="Image URL"
-                        className="px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] bg-white"
-                      />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-bold text-[#1E1B18]">
+                        Add "Inside the Restaurant" Photo
+                      </h3>
+                      <label className="inline-flex items-center justify-center gap-1.5 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer whitespace-nowrap">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{uploadingImage ? 'Loading...' : 'Upload Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            void handleImageFileChange(e.target.files?.[0], (url) =>
+                              setNewGalImage(url)
+                            )
+                          }
+                        />
+                      </label>
                     </div>
+
+                    <div className="flex items-center gap-3">
+                      <DishImage
+                        src={newGalImage}
+                        alt="New gallery preview"
+                        className="w-16 h-16 rounded-lg object-cover border border-[#D8D1C9] shrink-0"
+                      />
+                      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          value={newGalCaption}
+                          onChange={(e) => setNewGalCaption(e.target.value)}
+                          placeholder="Caption (e.g. Family Seating)"
+                          className="px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                        />
+                        <input
+                          type="text"
+                          value={newGalImage.startsWith('data:') ? 'Uploaded photo' : newGalImage}
+                          onChange={(e) => setNewGalImage(e.target.value)}
+                          placeholder="Or paste Image URL"
+                          className="px-3 py-2 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                        />
+                      </div>
+                    </div>
+
                     <div className="flex flex-wrap gap-1.5">
                       {PHOTO_PRESETS.map((p) => (
                         <button
@@ -1207,10 +1749,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     <button
                       type="button"
                       onClick={handleAddGallery}
-                      className="inline-flex items-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
+                      className="inline-flex items-center gap-1.5 bg-[#C4122F] hover:bg-[#A50E27] text-white text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Add Gallery Photo</span>
+                      <span>Add to Restaurant Gallery</span>
                     </button>
                   </div>
 
@@ -1220,12 +1762,36 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         key={gal.id}
                         className="flex items-center gap-3 p-3 rounded-xl border border-[#E6E2DD] bg-white"
                       >
-                        <DishImage
-                          src={gal.image}
-                          alt={gal.caption}
-                          className="w-16 h-16 rounded-lg object-cover shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
+                        <label className="relative cursor-pointer group shrink-0">
+                          <DishImage
+                            src={gal.image}
+                            alt={gal.caption}
+                            className="w-16 h-16 rounded-lg object-cover border border-[#E6E2DD]"
+                          />
+                          <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 rounded-lg flex items-center justify-center text-white text-[10px] font-semibold transition-opacity">
+                            Change
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) =>
+                              void handleImageFileChange(e.target.files?.[0], (url) => {
+                                setDraft((curr) =>
+                                  curr
+                                    ? {
+                                        ...curr,
+                                        gallery: curr.gallery.map((g) =>
+                                          g.id === gal.id ? { ...g, image: url } : g
+                                        ),
+                                      }
+                                    : curr
+                                );
+                              })
+                            }
+                          />
+                        </label>
+                        <div className="flex-1 min-w-0 space-y-1">
                           <input
                             type="text"
                             value={gal.caption}
@@ -1235,8 +1801,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                               );
                               setDraft({ ...draft, gallery: nextGal });
                             }}
-                            className="w-full px-2.5 py-1 text-sm font-medium rounded-lg border border-[#D8D1C9]"
+                            className="w-full px-2.5 py-1.5 text-sm font-medium rounded-lg border border-[#D8D1C9]"
                           />
+                          <p className="text-[10px] text-[#6B6259]">Tap photo to replace</p>
                         </div>
                         <button
                           type="button"
@@ -1253,8 +1820,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => void persistDraft(draft, 'Gallery captions saved')}
-                    className="inline-flex items-center gap-2 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-sm font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
+                    onClick={() => void persistDraft(draft, 'Gallery photos & captions saved')}
+                    className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-sm font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     <span>Save Gallery Edits</span>
@@ -1262,9 +1829,56 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
               )}
 
-              {/* TAB 5: INQUIRIES & PIN */}
+              {/* TAB 6: PASSWORD & INBOX */}
               {activeTab === 'inquiries' && (
                 <div className="space-y-6">
+                  {/* Change Admin Password / PIN */}
+                  <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] space-y-3">
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-[#1E1B18]">
+                        Change Admin Password / PIN
+                      </h3>
+                      <p className="text-xs text-[#6B6259] mt-0.5">
+                        Minimum 4 characters (numbers or letters). Takes effect immediately.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="relative">
+                        <input
+                          type={showNewPin ? 'text' : 'password'}
+                          value={newPinValue}
+                          onChange={(e) => setNewPinValue(e.target.value)}
+                          placeholder="New Password / PIN"
+                          className="w-full pl-3 pr-10 py-2.5 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPin((v) => !v)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#6B6259] cursor-pointer"
+                          aria-label={showNewPin ? 'Hide password' : 'Show password'}
+                        >
+                          {showNewPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                      <input
+                        type={showNewPin ? 'text' : 'password'}
+                        value={confirmPinValue}
+                        onChange={(e) => setConfirmPinValue(e.target.value)}
+                        placeholder="Confirm New Password / PIN"
+                        className="w-full px-3 py-2.5 text-base sm:text-sm rounded-lg border border-[#D8D1C9] bg-white"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleUpdatePin()}
+                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E1B18] text-white text-xs font-semibold hover:bg-[#332E2A] cursor-pointer whitespace-nowrap"
+                    >
+                      {saving ? 'Updating...' : 'Update Password / PIN'}
+                    </button>
+                  </div>
+
+                  {/* Customer Inquiries */}
                   <div className="space-y-3">
                     <h3 className="font-display text-base font-bold text-[#1E1B18] flex items-center gap-2">
                       <MessageSquare className="w-4 h-4 text-[#C4122F]" />
@@ -1322,28 +1936,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     )}
                   </div>
 
-                  <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] space-y-3">
-                    <h3 className="font-display text-sm font-bold text-[#1E1B18]">
-                      Change Admin PIN
-                    </h3>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={newPinValue}
-                        onChange={(e) => setNewPinValue(e.target.value)}
-                        placeholder="Minimum 4 digits"
-                        className="flex-1 px-3 py-2 text-sm rounded-lg border border-[#D8D1C9] bg-white font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleUpdatePin}
-                        className="px-4 py-2 rounded-lg bg-[#1E1B18] text-white text-xs font-semibold hover:bg-[#332E2A] cursor-pointer whitespace-nowrap"
-                      >
-                        Update PIN
-                      </button>
-                    </div>
-                  </div>
-
+                  {/* Reset Defaults */}
                   <div className="p-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h3 className="font-display text-sm font-bold text-[#991B1B]">
@@ -1356,7 +1949,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleResetAll()}
-                      className="inline-flex items-center gap-1.5 bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl cursor-pointer whitespace-nowrap"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reset All Data</span>
