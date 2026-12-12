@@ -35,6 +35,7 @@ import {
 } from '../data/defaultRestaurantData';
 import { DishImage } from './DishImage';
 import { compressImageFile, type ImageSlotPreset } from '../utils/imageUpload';
+import { evaluateStoreStatus, normalizeHoursSummary } from '../utils/storeHours';
 import { auth, googleProvider, googleSwitchAccountProvider } from '../firebase';
 import {
   OWNER_EMAIL,
@@ -1375,40 +1376,61 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               {/* TAB 2: STORE & PHOTO */}
               {activeTab === 'store' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-display text-sm font-bold text-[#1E1B18]">
-                        Live Restaurant Status
-                      </h3>
-                      <p className="text-xs text-[#6B6259]">
-                        Instantly show customers whether Arman Chicken Point is open or closed.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextOpen = !draft.settings.isOpen;
-                        const nextDraft = {
-                          ...draft,
-                          settings: {
-                            ...draft.settings,
-                            isOpen: nextOpen,
-                            statusBadgeText: nextOpen
-                              ? 'Open now · till 11 PM'
-                              : 'Closed now · Opens 11 AM',
-                          },
-                        };
-                        setDraft(nextDraft);
-                      }}
-                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                        draft.settings.isOpen
-                          ? 'bg-[#22C55E] text-white'
-                          : 'bg-[#C4122F] text-white'
-                      }`}
-                    >
-                      {draft.settings.isOpen ? 'Status: OPEN NOW' : 'Status: CLOSED'}
-                    </button>
-                  </div>
+                  {(() => {
+                    const evalStatus = evaluateStoreStatus(draft.settings);
+                    return (
+                      <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-display text-sm font-bold text-[#1E1B18]">
+                              Auto Open / Close Schedule (IST)
+                            </h3>
+                            <span
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                                evalStatus.isOpen
+                                  ? 'bg-[#DCFCE7] text-[#166534]'
+                                  : 'bg-[#FEE2E2] text-[#991B1B]'
+                              }`}
+                            >
+                              {evalStatus.badgeText}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#6B6259] mt-1">
+                            {evalStatus.isManualOverride
+                              ? 'Currently closed manually. Tap Resume Auto to restore 12 PM – 11 PM automatic schedule.'
+                              : `Opens & closes automatically every day (${evalStatus.opensText} – ${evalStatus.closesText} IST).`}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextManualClose = !evalStatus.isManualOverride;
+                            const nextDraft = {
+                              ...draft,
+                              settings: {
+                                ...draft.settings,
+                                isOpen: !nextManualClose,
+                                hoursSummary: normalizeHoursSummary(draft.settings.hoursSummary),
+                                statusBadgeText: nextManualClose
+                                  ? `Closed today · Manual override`
+                                  : `Open now · till ${evalStatus.closesText}`,
+                              },
+                            };
+                            setDraft(nextDraft);
+                          }}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                            evalStatus.isManualOverride
+                              ? 'bg-[#22C55E] text-white hover:bg-[#16A34A]'
+                              : 'bg-[#1E1B18] text-white hover:bg-[#332E2A]'
+                          }`}
+                        >
+                          {evalStatus.isManualOverride
+                            ? 'Resume Auto (12 PM – 11 PM)'
+                            : 'Force Close Today'}
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   {/* Upload Real Restaurant Hero Photo */}
                   <div className="p-4 rounded-xl border border-[#E6E2DD] bg-[#FAF9F7] space-y-3">

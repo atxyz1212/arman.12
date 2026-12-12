@@ -133,7 +133,7 @@ export const DEFAULT_RESTAURANT_DATA: RestaurantData = {
       '100% Home-Made Style Non-Veg · Dine-In & Hot Takeaway in Sihor · Order Direct on WhatsApp',
     isOpen: true,
     statusBadgeText: 'Open now · till 11 PM',
-    hoursSummary: 'Today: 11 AM - 11 PM',
+    hoursSummary: 'Today: 12 PM - 11 PM',
     heroHeadline: 'VISIT OUR RESTAURANT IN SIHOR',
     heroSubtitle:
       'Ham Ghar Jaisa Khana Khilate Hain! Enjoy authentic home-made style Mutton, Jhinga, Machhi, Chicken, Chicken Biryani, Leg Piece, Chicken Dana, Desi Bajra Rotla, Roti, Chhaas & Papad — cooked fresh like home.',
@@ -151,7 +151,7 @@ export const DEFAULT_RESTAURANT_DATA: RestaurantData = {
     specialtiesText:
       'Home-Made Style Mutton, Jhinga, Machhi & Chicken · Fresh Chicken Biryani, Leg Piece & Chicken Dana · Desi Bajra Rotla & Tawa Roti · Chilled Masala Chhaas & Roasted Papad.',
     hoursDetailsText:
-      'Monday to Sunday: 11:00 AM – 11:00 PM. Home-made style family meals, bulk party orders, and takeaway packs available on call or WhatsApp (+91 72269 78918).',
+      'Monday to Sunday: 12:00 PM – 11:00 PM. Home-made style family meals, bulk party orders, and takeaway packs available on call or WhatsApp (+91 72269 78918).',
     footerCardTitle: 'Visit Arman Chicken Point',
     footerCardSubtitle: 'Sihor · Ghar jaisa home-made non-veg',
     adminPin: '7891',

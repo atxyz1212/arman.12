@@ -36,6 +36,7 @@ import {
   subscribePublicRestaurantData,
   type LiveRestaurantState,
 } from './services/restaurantFirestore';
+import { evaluateStoreStatus, getIndiaClockHour } from './utils/storeHours';
 
 const LiveLocationMap = lazy(() =>
   import('./components/LiveLocationMap').then((m) => ({ default: m.LiveLocationMap }))
@@ -201,6 +202,15 @@ export default function App() {
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [zoomedPhoto]);
+
+  // Automatic IST clock check (updates open/close live every 30s — default 12 PM to 11 PM)
+  const [istHour, setIstHour] = useState<number>(() => getIndiaClockHour());
+  useEffect(() => {
+    const syncClock = () => setIstHour(getIndiaClockHour());
+    syncClock();
+    const interval = window.setInterval(syncClock, 30000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<number | null>(null);
@@ -438,6 +448,12 @@ export default function App() {
     ? 'Fresh Ghar Jaisa Khana'
     : 'Order on WhatsApp';
 
+  const liveStatus = evaluateStoreStatus(settings, istHour);
+  const displayHoursDetails = settings.hoursDetailsText.replace(
+    '11:00 AM – 11:00 PM',
+    '12:00 PM – 11:00 PM'
+  );
+
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-[#fdf8f1] text-[#1F1A15] pb-[76px] md:pb-8">
@@ -602,20 +618,20 @@ export default function App() {
           <div className="grid grid-cols-1 md:grid-cols-[1fr_1.1fr] gap-[18px] md:gap-[34px] items-center">
             {/* LEFT TEXT COLUMN */}
             <div className="space-y-0">
-              {/* Live Open / Closed Status Badge matching .stp-live */}
+              {/* Live Open / Closed Status Badge matching .stp-live (Auto 12 PM - 11 PM IST) */}
               <div>
                 <span
                   className={`inline-flex items-center gap-2 rounded-full px-[14px] py-[6px] text-[13px] font-bold border ${
-                    settings.isOpen
+                    liveStatus.isOpen
                       ? 'bg-white border-[#eadfd2] text-[#1F1A15]'
                       : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
                   }`}
                 >
                   <i
                     aria-hidden="true"
-                    className={settings.isOpen ? 'stp-dot-pulse' : 'stp-dot-off'}
+                    className={liveStatus.isOpen ? 'stp-dot-pulse' : 'stp-dot-off'}
                   />
-                  <span>{settings.statusBadgeText}</span>
+                  <span>{liveStatus.badgeText}</span>
                 </span>
               </div>
 
@@ -1131,7 +1147,7 @@ export default function App() {
               See you soon
             </h2>
             <p className="text-[15px] text-[#d9cfc4] mt-[6px] mb-0">
-              {settings.hoursSummary}
+              {liveStatus.hoursSummary} · {liveStatus.badgeText}
             </p>
           </div>
 
@@ -1224,7 +1240,7 @@ export default function App() {
                     className="overflow-hidden"
                   >
                     <p className="pb-4 text-[13.5px] text-[#333] leading-relaxed">
-                      {settings.hoursDetailsText}
+                      {displayHoursDetails}
                     </p>
                   </motion.div>
                 )}
@@ -1375,7 +1391,7 @@ export default function App() {
           >
             <div className="text-[9.5px] font-semibold text-white/75 flex items-center gap-[5px] mb-[2px] pl-[4px]">
               <span className="tmph-pill-dot" />
-              <span>{settings.isOpen ? 'Kitchen Open' : 'Quick Order'}</span>
+              <span>{liveStatus.isOpen ? 'Kitchen Open' : `Opens ${liveStatus.opensText}`}</span>
             </div>
             <div className="flex items-center gap-[2px] pl-[4px]">
               <span className="text-[13px] font-bold text-white whitespace-nowrap">
