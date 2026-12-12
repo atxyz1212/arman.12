@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UtensilsCrossed } from 'lucide-react';
 
 interface DishImageProps {
   src: string;
   alt: string;
   className?: string;
+  priority?: boolean;
 }
 
-export const DishImage: React.FC<DishImageProps> = ({ src, alt, className = '' }) => {
+export const DishImage: React.FC<DishImageProps> = ({
+  src,
+  alt,
+  className = '',
+  priority = false,
+}) => {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (
@@ -30,7 +40,9 @@ export const DishImage: React.FC<DishImageProps> = ({ src, alt, className = '' }
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      decoding="async"
     />
   );
 };

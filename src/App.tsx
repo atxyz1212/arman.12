@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -30,19 +30,22 @@ import {
   type RestaurantData,
 } from './data/defaultRestaurantData';
 import { DishImage } from './components/DishImage';
-import { LiveLocationMap } from './components/LiveLocationMap';
-import { CartDrawer, type CartEntry } from './components/CartDrawer';
-import { AdminPanelModal } from './components/AdminPanelModal';
+import type { CartEntry } from './components/CartDrawer';
 import {
   submitPublicInquiry,
   subscribePublicRestaurantData,
   type LiveRestaurantState,
 } from './services/restaurantFirestore';
-import { getWebsiteThemeById } from './data/themes';
-import {
-  FestivalGreetingRibbon,
-  FestivalHeroAmbient,
-} from './components/FestivalThemeLayer';
+
+const LiveLocationMap = lazy(() =>
+  import('./components/LiveLocationMap').then((m) => ({ default: m.LiveLocationMap }))
+);
+const CartDrawer = lazy(() =>
+  import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
+const AdminPanelModal = lazy(() =>
+  import('./components/AdminPanelModal').then((m) => ({ default: m.AdminPanelModal }))
+);
 
 const V1_CACHE_KEY = 'arman_chicken_point_data_v1';
 const V2_CACHE_KEY = 'arman_chicken_point_data_v2';
@@ -262,8 +265,6 @@ export default function App() {
   const { settings, categories, menu, gallery } = data;
   const features = data.features || DEFAULT_RESTAURANT_DATA.features;
   const reviews = data.reviews || DEFAULT_RESTAURANT_DATA.reviews;
-  const activeTheme = getWebsiteThemeById(settings.themeId);
-  const themeAnimOn = settings.themeAnimationEnabled !== false;
 
   const renderFeatureIcon = (icon: FeatureHighlight['icon']) => {
     switch (icon) {
@@ -381,11 +382,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-white text-[#1E1B18] pb-20">
-      {/* TOP THEMED HEADER WITH SCALLOPED WAVE BOTTOM */}
-      <header
-        style={{ backgroundColor: activeTheme.headerBg }}
-        className="sticky top-0 z-40 text-white shadow-sm transition-colors duration-300"
-      >
+      {/* TOP CRIMSON HEADER WITH SCALLOPED WAVE BOTTOM */}
+      <header className="sticky top-0 z-40 bg-[#C4122F] text-white shadow-sm">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left Zone: Menu & Search */}
           <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
@@ -411,13 +409,10 @@ export default function App() {
           <button
             type="button"
             onClick={handleLogoTap}
-            className="flex items-center gap-2 font-display font-extrabold tracking-tight text-white whitespace-nowrap min-w-0 cursor-pointer select-none touch-manipulation active:scale-[0.98] transition-all"
+            className="flex items-center gap-2 font-display font-extrabold tracking-tight text-white whitespace-nowrap min-w-0 cursor-pointer select-none touch-manipulation active:scale-[0.98] transition-transform"
             aria-label={settings.name}
           >
-            <span
-              style={{ color: activeTheme.headerBg }}
-              className="inline-flex flex-col items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-white font-black text-[10px] sm:text-[11px] leading-none tracking-tighter shrink-0 transition-colors"
-            >
+            <span className="inline-flex flex-col items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-white text-[#C4122F] font-black text-[10px] sm:text-[11px] leading-none tracking-tighter shrink-0">
               {settings.shortName}
             </span>
             <span className="flex flex-col items-start text-left uppercase leading-[0.95] text-[11px] sm:text-xs font-extrabold tracking-wide">
@@ -454,8 +449,7 @@ export default function App() {
                   opacity: { duration: 0.25 },
                   y: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' },
                 }}
-                style={{ color: activeTheme.headerBg }}
-                className="absolute top-[42px] right-7 sm:right-9 z-50 bg-white text-[10px] font-bold italic px-2.5 py-0.5 rounded-md shadow-md border border-[#F3E8EA] whitespace-nowrap pointer-events-none"
+                className="absolute top-[42px] right-7 sm:right-9 z-50 bg-white text-[#C4122F] text-[10px] font-bold italic px-2.5 py-0.5 rounded-md shadow-md border border-[#F3E8EA] whitespace-nowrap pointer-events-none"
               >
                 <span
                   aria-hidden="true"
@@ -480,8 +474,7 @@ export default function App() {
                     initial={{ scale: 0.6 }}
                     animate={{ scale: 1 }}
                     transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-                    style={{ color: activeTheme.headerBg }}
-                    className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow"
+                    className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-white text-[#C4122F] text-[10px] font-bold flex items-center justify-center tabular-nums shadow"
                   >
                     {totalCartItems}
                   </motion.span>
@@ -499,8 +492,7 @@ export default function App() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              style={{ backgroundColor: activeTheme.headerSearchBg }}
-              className="px-3 sm:px-4 border-t border-white/15 overflow-hidden"
+              className="bg-[#A50E27] px-3 sm:px-4 border-t border-white/15 overflow-hidden"
             >
               <div className="max-w-5xl mx-auto flex items-center gap-2 py-2.5">
                 <Search className="w-4 h-4 text-white/75 shrink-0" />
@@ -536,10 +528,6 @@ export default function App() {
         <div className="h-2.5 w-full crimson-wave-bottom" aria-hidden="true" />
       </header>
 
-      {/* Festival Greeting Ribbon & Floating Ambient Motifs */}
-      <FestivalGreetingRibbon theme={activeTheme} animationEnabled={themeAnimOn} />
-      <FestivalHeroAmbient theme={activeTheme} animationEnabled={themeAnimOn} />
-
       {/* Optional Admin-Controlled Offer / Announcement Strip */}
       {settings.announcementEnabled && settings.announcementText && (
         <div className="bg-[#FFF8EB] border-b border-[#F3DFB8] text-[#7C2D12] px-3 py-1.5 text-center text-[11px] sm:text-xs font-semibold">
@@ -549,17 +537,12 @@ export default function App() {
 
       <main id="top" className="relative z-20 max-w-5xl mx-auto px-3.5 sm:px-4 pt-5 space-y-10 sm:space-y-12">
         {/* HERO / VISIT SECTION */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch"
-        >
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
           <div className="lg:col-span-6 relative group">
             {settings.warmLighting && (
               <div
                 aria-hidden="true"
-                className={`absolute -inset-2 rounded-3xl bg-gradient-to-br ${activeTheme.glowGradient} blur-xl pointer-events-none`}
+                className="absolute -inset-2 rounded-3xl bg-gradient-to-br from-[#F59E0B]/20 via-[#C4122F]/12 to-transparent blur-xl pointer-events-none"
               />
             )}
             <div
@@ -573,6 +556,7 @@ export default function App() {
                 src={settings.heroImage}
                 alt={`${settings.name} Restaurant in ${settings.city}`}
                 className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                priority
               />
               {settings.warmLighting && (
                 <div
@@ -653,7 +637,7 @@ export default function App() {
               </motion.a>
             </div>
           </div>
-        </motion.section>
+        </section>
 
         {/* HOW TO REACH US — LIVE LOCATION SECTION (Exact tmperfumehouse.com position right after Hero) */}
         {settings.showLocationSection && (
@@ -674,13 +658,21 @@ export default function App() {
             </p>
           </div>
 
-          <LiveLocationMap
-            latitude={settings.latitude}
-            longitude={settings.longitude}
-            storeName={settings.name}
-            address={settings.address}
-            mapsShareUrl={settings.mapsShareUrl}
-          />
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-[#E6E2DD] bg-[#EAE6DF] h-[250px] sm:h-[320px] flex items-center justify-center text-xs font-medium text-[#6B6259]">
+                Loading live map...
+              </div>
+            }
+          >
+            <LiveLocationMap
+              latitude={settings.latitude}
+              longitude={settings.longitude}
+              storeName={settings.name}
+              address={settings.address}
+              mapsShareUrl={settings.mapsShareUrl}
+            />
+          </Suspense>
 
           {/* Numbered Direction Steps matching Screenshot 2 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -1060,7 +1052,7 @@ export default function App() {
           transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
           className={`relative overflow-hidden rounded-3xl text-white p-6 sm:p-8 space-y-4 shadow-sm ${
             settings.warmLighting
-              ? `bg-gradient-to-br ${activeTheme.darkCardBg}`
+              ? 'bg-gradient-to-br from-[#281A17] via-[#1E1B18] to-[#2B1715]'
               : 'bg-[#1E1B18]'
           }`}
         >
@@ -1182,10 +1174,7 @@ export default function App() {
             className="group flex items-center justify-between gap-4 rounded-2xl bg-[#1E1B18] hover:bg-[#2A2622] text-white p-4 transition-colors"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div
-                style={{ backgroundColor: activeTheme.accentColor }}
-                className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105"
-              >
+              <div className="w-11 h-11 rounded-full bg-[#C4122F] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105">
                 <MapPin className="w-5 h-5 text-white" />
               </div>
               <div className="min-w-0">
@@ -1422,26 +1411,34 @@ export default function App() {
       </AnimatePresence>
 
       {/* WHATSAPP CART DRAWER */}
-      <CartDrawer
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        cart={cart}
-        onUpdateQty={handleUpdateQty}
-        onRemoveItem={handleRemoveCartItem}
-        onClearCart={() => setCart([])}
-        storeName={settings.name}
-        whatsappNumber={settings.whatsappNumber}
-        address={settings.address}
-      />
+      {cartOpen && (
+        <Suspense fallback={null}>
+          <CartDrawer
+            open={cartOpen}
+            onClose={() => setCartOpen(false)}
+            cart={cart}
+            onUpdateQty={handleUpdateQty}
+            onRemoveItem={handleRemoveCartItem}
+            onClearCart={() => setCart([])}
+            storeName={settings.name}
+            whatsappNumber={settings.whatsappNumber}
+            address={settings.address}
+          />
+        </Suspense>
+      )}
 
       {/* FULL CONTROL ADMIN PANEL */}
-      <AdminPanelModal
-        open={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        publicData={data}
-        onDataSaved={handleDataSaved}
-        onResetDefaults={handleResetDefaults}
-      />
+      {adminOpen && (
+        <Suspense fallback={null}>
+          <AdminPanelModal
+            open={adminOpen}
+            onClose={() => setAdminOpen(false)}
+            publicData={data}
+            onDataSaved={handleDataSaved}
+            onResetDefaults={handleResetDefaults}
+          />
+        </Suspense>
+      )}
     </div>
     </MotionConfig>
   );

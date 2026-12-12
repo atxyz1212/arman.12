@@ -145,11 +145,6 @@ export function subscribePublicRestaurantData(
         hoursDetailsText: clampStr(d.hoursDetailsText, 800, def.hoursDetailsText),
         footerCardTitle: clampStr(d.footerCardTitle, 120, def.footerCardTitle),
         footerCardSubtitle: clampStr(d.footerCardSubtitle, 120, def.footerCardSubtitle),
-        themeId: clampRequiredStr(d.themeId, 40, def.themeId),
-        themeAnimationEnabled:
-          typeof d.themeAnimationEnabled === 'boolean'
-            ? d.themeAnimationEnabled
-            : def.themeAnimationEnabled,
       };
 
       onUpdate({
@@ -359,8 +354,6 @@ export async function saveRestaurantToFirestore(
     hoursDetailsText: clampStr(s.hoursDetailsText, 800, ''),
     footerCardTitle: clampStr(s.footerCardTitle, 120, ''),
     footerCardSubtitle: clampStr(s.footerCardSubtitle, 120, ''),
-    themeId: clampRequiredStr(s.themeId, 40, def.themeId),
-    themeAnimationEnabled: s.themeAnimationEnabled !== false,
     categories,
     features,
     reviews,
@@ -368,12 +361,12 @@ export async function saveRestaurantToFirestore(
     updatedBy: uid,
   };
 
-  const compactHeroImage = await ensureCompactImage(s.heroImage, def.heroImage);
+  const compactHeroImage = await ensureCompactImage(s.heroImage, def.heroImage, 'hero');
   const compactedMenuImages = await Promise.all(
-    nextData.menu.slice(0, 100).map((item) => ensureCompactImage(item.image, ''))
+    nextData.menu.slice(0, 100).map((item) => ensureCompactImage(item.image, '', 'dish'))
   );
   const compactedGalleryImages = await Promise.all(
-    nextData.gallery.slice(0, 30).map((gal) => ensureCompactImage(gal.image, def.heroImage))
+    nextData.gallery.slice(0, 30).map((gal) => ensureCompactImage(gal.image, def.heroImage, 'gallery'))
   );
 
   const publicConfigPayloadWithCompactHero = {

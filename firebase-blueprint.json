@@ -144,14 +144,6 @@
           "type": "string",
           "maxLength": 120
         },
-        "themeId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "themeAnimationEnabled": {
-          "type": "boolean"
-        },
         "categories": {
           "type": "array",
           "description": "Ordered list of menu category labels (max 30)."
@@ -210,8 +202,6 @@
         "hoursDetailsText",
         "footerCardTitle",
         "footerCardSubtitle",
-        "themeId",
-        "themeAnimationEnabled",
         "categories",
         "features",
         "reviews",

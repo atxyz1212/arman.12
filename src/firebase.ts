@@ -1,5 +1,10 @@
 import { initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  browserLocalPersistence,
+  getAuth,
+  setPersistence,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -7,8 +12,18 @@ const app = initializeApp(firebaseConfig);
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+
+// Keep owner Google session persisted locally across refreshes & tab closes
+void setPersistence(auth, browserLocalPersistence).catch(() => {
+  // Fallback safely if browser blocks persistent storage
+});
+
+// Standard Google provider without forced re-prompting every time
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Account-chooser provider used only when owner explicitly taps "Switch Account"
+export const googleSwitchAccountProvider = new GoogleAuthProvider();
+googleSwitchAccountProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',

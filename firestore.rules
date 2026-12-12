@@ -50,7 +50,7 @@ service cloud.firestore {
           'heroImage', 'address', 'phone', 'whatsappNumber', 'mapsShareUrl',
           'latitude', 'longitude', 'landmarkStep1', 'landmarkStep2',
           'brandStory', 'specialtiesText', 'hoursDetailsText',
-          'footerCardTitle', 'footerCardSubtitle', 'themeId', 'themeAnimationEnabled', 'categories',
+          'footerCardTitle', 'footerCardSubtitle', 'categories',
           'features', 'reviews', 'updatedAt', 'updatedBy'
         ])
         && data.keys().hasOnly([
@@ -63,7 +63,7 @@ service cloud.firestore {
           'heroImage', 'address', 'phone', 'whatsappNumber', 'mapsShareUrl',
           'latitude', 'longitude', 'landmarkStep1', 'landmarkStep2',
           'brandStory', 'specialtiesText', 'hoursDetailsText',
-          'footerCardTitle', 'footerCardSubtitle', 'themeId', 'themeAnimationEnabled', 'categories',
+          'footerCardTitle', 'footerCardSubtitle', 'categories',
           'features', 'reviews', 'updatedAt', 'updatedBy'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
@@ -101,8 +101,6 @@ service cloud.firestore {
         && data.hoursDetailsText is string && data.hoursDetailsText.size() <= 800
         && data.footerCardTitle is string && data.footerCardTitle.size() <= 120
         && data.footerCardSubtitle is string && data.footerCardSubtitle.size() <= 120
-        && data.themeId is string && data.themeId.size() >= 1 && data.themeId.size() <= 40
-        && data.themeAnimationEnabled is bool
         && data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 30
         && data.categories[0] is string && data.categories[0].size() <= 60
         && data.features is list && data.features.size() <= 20
