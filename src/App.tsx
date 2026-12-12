@@ -146,6 +146,61 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [zoomedPhoto, setZoomedPhoto] = useState<{ src: string; caption: string } | null>(null);
+
+  // Floating desktop WhatsApp pill animated typewriter (matches #tmphPill on tmperfumehouse.com)
+  const [pillOpen, setPillOpen] = useState(false);
+  const [pillTyped, setPillTyped] = useState('');
+
+  useEffect(() => {
+    const phrases = ['Fresh Ghar Jaisa Khana', 'Order fast on WhatsApp'];
+    let timerId: number | null = null;
+    let phraseIdx = 0;
+    let charIdx = 0;
+    let deleting = false;
+
+    const startTimer = window.setTimeout(() => {
+      setPillOpen(true);
+      const step = () => {
+        const current = phrases[phraseIdx];
+        if (!deleting) {
+          charIdx += 1;
+          setPillTyped(current.slice(0, charIdx));
+          if (charIdx >= current.length) {
+            deleting = true;
+            timerId = window.setTimeout(step, 2200);
+            return;
+          }
+          timerId = window.setTimeout(step, 46);
+        } else {
+          charIdx -= 1;
+          setPillTyped(current.slice(0, Math.max(0, charIdx)));
+          if (charIdx <= 0) {
+            deleting = false;
+            phraseIdx = (phraseIdx + 1) % phrases.length;
+            timerId = window.setTimeout(step, 350);
+            return;
+          }
+          timerId = window.setTimeout(step, 26);
+        }
+      };
+      step();
+    }, 900);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!zoomedPhoto) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoomedPhoto(null);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [zoomedPhoto]);
 
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<number | null>(null);
@@ -379,102 +434,108 @@ export default function App() {
     }
   };
 
+  const secondaryPromoTag = settings.promoTag.toLowerCase().includes('whatsapp')
+    ? 'Fresh Ghar Jaisa Khana'
+    : 'Order on WhatsApp';
+
   return (
     <MotionConfig reducedMotion="user">
-    <div className="min-h-screen bg-white text-[#1E1B18] pb-20">
-      {/* TOP CRIMSON HEADER WITH SCALLOPED WAVE BOTTOM */}
-      <header className="sticky top-0 z-40 bg-[#C4122F] text-white shadow-sm">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4">
+    <div className="min-h-screen bg-[#fdf8f1] text-[#1F1A15] pb-[76px] md:pb-8">
+      {/* TOP CRIMSON HEADER WITH SUBTLE PARTICLES & SCALLOPED WAVE BOTTOM */}
+      <header className="sticky top-0 z-40 bg-[#C8102E] text-white shadow-[0_2px_10px_rgba(120,0,20,0.25)]">
+        {/* Lightweight falling snow/sparkle dots inside header */}
+        <div className="tm-hdr-snow" aria-hidden="true">
+          <b style={{ left: '8%', '--d': '5.8s', '--w': '0s', '--x': '14px' } as React.CSSProperties} />
+          <b style={{ left: '22%', '--d': '7.2s', '--w': '-2.1s', '--x': '-10px' } as React.CSSProperties} />
+          <b style={{ left: '38%', '--d': '6.1s', '--w': '-4s', '--x': '18px' } as React.CSSProperties} />
+          <b style={{ left: '54%', '--d': '6.9s', '--w': '-1.3s', '--x': '-14px' } as React.CSSProperties} />
+          <b style={{ left: '71%', '--d': '5.4s', '--w': '-3.2s', '--x': '10px' } as React.CSSProperties} />
+          <b style={{ left: '86%', '--d': '6.6s', '--w': '-0.7s', '--x': '-12px' } as React.CSSProperties} />
+          <b style={{ left: '94%', '--d': '7.5s', '--w': '-2.8s', '--x': '8px' } as React.CSSProperties} />
+        </div>
+
+        <div className="relative z-10 max-w-[1240px] mx-auto px-2 sm:px-5 h-[60px] md:h-[72px] grid grid-cols-[84px_minmax(0,1fr)_84px] sm:grid-cols-[1fr_auto_1fr] items-center">
           {/* Left Zone: Menu & Search */}
-          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setNavDrawerOpen(true)}
-              className="p-2 rounded-lg hover:bg-white/15 transition-colors cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+              className="w-[42px] h-[42px] rounded-xl hover:bg-white/12 transition-colors cursor-pointer flex items-center justify-center"
               aria-label="Open navigation menu"
             >
-              <MenuIcon className="w-5 h-5" />
+              <MenuIcon className="w-[22px] h-[22px] stroke-[1.9]" />
             </button>
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
-              className="p-2 rounded-lg hover:bg-white/15 transition-colors cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+              className="w-[42px] h-[42px] rounded-xl hover:bg-white/12 transition-colors cursor-pointer flex items-center justify-center"
               aria-label="Search menu"
             >
-              <Search className="w-5 h-5" />
+              <Search className="w-[21px] h-[21px] stroke-[1.9]" />
             </button>
           </div>
 
-          {/* Center Zone: Stacked Brand Logo matching tmperfumehouse.com (5 taps to open Admin Panel) */}
+          {/* Center Zone: Stacked Brand Logo (5 taps to open Admin Panel) */}
           <button
             type="button"
             onClick={handleLogoTap}
-            className="flex items-center gap-2 font-display font-extrabold tracking-tight text-white whitespace-nowrap min-w-0 cursor-pointer select-none touch-manipulation active:scale-[0.98] transition-transform"
+            className="flex items-center justify-center gap-2 font-display font-bold tracking-tight text-white whitespace-nowrap min-w-0 cursor-pointer select-none touch-manipulation active:scale-[0.98] transition-transform mx-auto"
             aria-label={settings.name}
           >
-            <span className="inline-flex flex-col items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-white text-[#C4122F] font-black text-[10px] sm:text-[11px] leading-none tracking-tighter shrink-0">
+            <span className="inline-flex flex-col items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white text-[#C8102E] font-extrabold text-[10px] sm:text-[11px] leading-none tracking-tight shrink-0 shadow-sm">
               {settings.shortName}
             </span>
-            <span className="flex flex-col items-start text-left uppercase leading-[0.95] text-[11px] sm:text-xs font-extrabold tracking-wide">
-              <span className="truncate max-w-[120px] sm:max-w-none">
+            <span className="flex flex-col items-start text-left uppercase leading-[0.96] text-[11px] sm:text-[13px] font-bold tracking-wide">
+              <span className="truncate max-w-[125px] sm:max-w-none">
                 {settings.name.split(' ').slice(0, 2).join(' ') || settings.name}
               </span>
               {settings.name.split(' ').length > 2 && (
-                <span className="truncate max-w-[120px] sm:max-w-none">
+                <span className="truncate max-w-[125px] sm:max-w-none">
                   {settings.name.split(' ').slice(2).join(' ')}
                 </span>
               )}
             </span>
           </button>
 
-          {/* Right Zone: WhatsApp + Promo Speech Bubble + Order Bag */}
-          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0 relative">
-            <motion.a
-              whileHover={{ scale: 1.07 }}
-              whileTap={{ scale: 0.93 }}
-              href={whatsappDirectUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-md ring-2 ring-white/25 transition-colors"
-              aria-label="Chat or order on WhatsApp"
-            >
-              <MessageCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-            </motion.a>
-
-            {settings.showPromoTag && settings.promoTag && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: [0, -3, 0] }}
-                transition={{
-                  opacity: { duration: 0.25 },
-                  y: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' },
-                }}
-                className="absolute top-[42px] right-7 sm:right-9 z-50 bg-white text-[#C4122F] text-[10px] font-bold italic px-2.5 py-0.5 rounded-md shadow-md border border-[#F3E8EA] whitespace-nowrap pointer-events-none"
+          {/* Right Zone: 3D WhatsApp Orb + Handwritten Nanum Pen Script Tag + Order Bag */}
+          <div className="flex items-center justify-end gap-0.5 sm:gap-1.5 shrink-0">
+            <div className="relative flex items-center">
+              <motion.a
+                whileHover={{ scale: 1.07 }}
+                whileTap={{ scale: 0.93 }}
+                href={whatsappDirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tm-wa-orb relative inline-grid place-items-center w-[30px] h-[30px] sm:w-[38px] sm:h-[38px] rounded-full text-white mr-1 sm:mr-2"
+                aria-label="Chat or order on WhatsApp"
               >
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-1 right-4 w-2 h-2 bg-white border-l border-t border-[#F3E8EA] rotate-45"
-                />
-                <span className="relative">{settings.promoTag}</span>
-              </motion.div>
-            )}
+                <MessageCircle className="w-[17px] h-[17px] sm:w-[22px] sm:h-[22px] fill-white stroke-white" />
+              </motion.a>
+
+              {settings.showPromoTag && settings.promoTag && (
+                <div className="tm-wa-tag" aria-hidden="true">
+                  <span>{settings.promoTag}</span>
+                  <span>{secondaryPromoTag}</span>
+                </div>
+              )}
+            </div>
 
             {settings.enableWhatsappOrdering && (
               <motion.button
                 whileTap={{ scale: 0.92 }}
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="relative p-2 rounded-lg hover:bg-white/15 transition-colors cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+                className="relative w-[42px] h-[42px] rounded-xl hover:bg-white/12 transition-colors cursor-pointer flex items-center justify-center"
                 aria-label="Open order bag"
               >
-                <ShoppingBag className="w-5 h-5" />
+                <ShoppingBag className="w-[22px] h-[22px] stroke-[1.9]" />
                 {totalCartItems > 0 && (
                   <motion.span
                     key={totalCartItems}
                     initial={{ scale: 0.6 }}
                     animate={{ scale: 1 }}
                     transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-                    className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-white text-[#C4122F] text-[10px] font-bold flex items-center justify-center tabular-nums shadow"
+                    className="absolute top-[2px] right-[2px] min-w-[18px] h-[18px] px-[5px] rounded-full bg-[#111] text-white text-[11px] font-bold grid place-items-center tabular-nums shadow"
                   >
                     {totalCartItems}
                   </motion.span>
@@ -492,9 +553,9 @@ export default function App() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-[#A50E27] px-3 sm:px-4 border-t border-white/15 overflow-hidden"
+              className="relative z-10 bg-[#A50E27] px-3 sm:px-5 border-t border-white/15 overflow-hidden"
             >
-              <div className="max-w-5xl mx-auto flex items-center gap-2 py-2.5">
+              <div className="max-w-[1160px] mx-auto flex items-center gap-2 py-2.5">
                 <Search className="w-4 h-4 text-white/75 shrink-0" />
                 <input
                   type="text"
@@ -524,143 +585,144 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Characteristic scalloped wave bottom matching screenshot */}
-        <div className="h-2.5 w-full crimson-wave-bottom" aria-hidden="true" />
+        {/* Crisp irregular scalloped wave bottom blending seamlessly into #fdf8f1 */}
+        <div className="h-[11px] w-full crimson-wave-bottom relative z-10 -mb-[1px]" aria-hidden="true" />
       </header>
 
       {/* Optional Admin-Controlled Offer / Announcement Strip */}
       {settings.announcementEnabled && settings.announcementText && (
-        <div className="bg-[#FFF8EB] border-b border-[#F3DFB8] text-[#7C2D12] px-3 py-1.5 text-center text-[11px] sm:text-xs font-semibold">
+        <div className="bg-[#fbe7db] border-b border-[#eadfd2] text-[#78350d] px-3 py-1.5 text-center text-xs font-semibold">
           {settings.announcementText}
         </div>
       )}
 
-      <main id="top" className="relative z-20 max-w-5xl mx-auto px-3.5 sm:px-4 pt-5 space-y-10 sm:space-y-12">
-        {/* HERO / VISIT SECTION */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-          <div className="lg:col-span-6 relative group">
-            {settings.warmLighting && (
-              <div
-                aria-hidden="true"
-                className="absolute -inset-2 rounded-3xl bg-gradient-to-br from-[#F59E0B]/20 via-[#C4122F]/12 to-transparent blur-xl pointer-events-none"
-              />
-            )}
-            <div
-              className={`relative rounded-2xl overflow-hidden border bg-[#FAF9F7] aspect-[4/3] lg:aspect-auto lg:h-full min-h-[240px] ${
-                settings.warmLighting
-                  ? 'border-[#E7D8C5] shadow-[0_14px_35px_-12px_rgba(30,27,24,0.28)]'
-                  : 'border-[#E6E2DD] shadow-sm'
-              }`}
-            >
-              <DishImage
-                src={settings.heroImage}
-                alt={`${settings.name} Restaurant in ${settings.city}`}
-                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                priority
-              />
+      <main id="top" className="relative z-20 max-w-[1160px] mx-auto px-[18px]">
+        {/* HERO SPLIT SECTION (.stp-hero: Text Left, 4/3 Shadowed Media Right on Desktop; Media First on Mobile) */}
+        <section className="pt-[22px] md:pt-[34px] pb-[10px]">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_1.1fr] gap-[18px] md:gap-[34px] items-center">
+            {/* LEFT TEXT COLUMN */}
+            <div className="space-y-0">
+              {/* Live Open / Closed Status Badge matching .stp-live */}
+              <div>
+                <span
+                  className={`inline-flex items-center gap-2 rounded-full px-[14px] py-[6px] text-[13px] font-bold border ${
+                    settings.isOpen
+                      ? 'bg-white border-[#eadfd2] text-[#1F1A15]'
+                      : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                  }`}
+                >
+                  <i
+                    aria-hidden="true"
+                    className={settings.isOpen ? 'stp-dot-pulse' : 'stp-dot-off'}
+                  />
+                  <span>{settings.statusBadgeText}</span>
+                </span>
+              </div>
+
+              <h1 className="font-display text-[clamp(34px,5vw,58px)] font-bold leading-[1.02] tracking-[-0.5px] text-[#1F1A15] mt-[14px] mb-[10px] text-balance">
+                {settings.heroHeadline}
+              </h1>
+
+              <p className="text-[16.5px] leading-[1.55] text-[#4b433b] max-w-[520px] mb-[14px]">
+                {settings.heroSubtitle}
+              </p>
+
+              <p className="flex items-start gap-[10px] text-[14.5px] text-[#4b433b] max-w-[520px] mb-[6px]">
+                <MapPin className="w-5 h-5 text-[#e8722c] shrink-0 mt-[1px]" />
+                <span>{settings.address}</span>
+              </p>
+
+              <p className="text-[14.5px] text-[#4b433b] pl-[30px] max-w-[520px] mb-[20px] tabular-nums">
+                Phone:{' '}
+                <a
+                  href={`tel:${cleanTel}`}
+                  className="font-semibold text-[#1F1A15] hover:text-[#e8722c] underline decoration-[#eadfd2]"
+                >
+                  {settings.phone}
+                </a>
+              </p>
+
+              {/* Desktop Hero Action Row (Hidden on mobile <=820px where fixed .stp-bar takes over, + Explore Menu anchor) */}
+              <div className="hidden md:flex flex-wrap items-center gap-[10px]">
+                <motion.a
+                  whileTap={{ scale: 0.97 }}
+                  href="#menu"
+                  className="inline-flex items-center justify-center gap-[9px] bg-[#1F1A15] hover:bg-[#332B24] text-white font-bold text-[15.5px] leading-[1.1] px-[22px] py-[14px] rounded-[14px] transition-colors whitespace-nowrap"
+                >
+                  <UtensilsCrossed className="w-[19px] h-[19px] shrink-0" />
+                  <span>Full Menu</span>
+                </motion.a>
+                <motion.a
+                  whileTap={{ scale: 0.97 }}
+                  href={settings.mapsShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-[9px] bg-white hover:bg-[#fdf8f1] text-[#1F1A15] border-[1.5px] border-[#1F1A15] font-bold text-[15.5px] leading-[1.1] px-[22px] py-[14px] rounded-[14px] transition-colors whitespace-nowrap"
+                >
+                  <Navigation className="w-[19px] h-[19px] shrink-0" />
+                  <span>Directions</span>
+                </motion.a>
+                <motion.a
+                  whileTap={{ scale: 0.97 }}
+                  href={whatsappDirectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-[9px] bg-[#25D366] hover:bg-[#1fb055] text-white font-bold text-[15.5px] leading-[1.1] px-[22px] py-[14px] rounded-[14px] transition-colors whitespace-nowrap"
+                >
+                  <MessageCircle className="w-[19px] h-[19px] shrink-0" />
+                  <span>WhatsApp</span>
+                </motion.a>
+              </div>
+            </div>
+
+            {/* RIGHT MEDIA COLUMN (order-first on mobile so hero image sits cleanly at top like tmperfumehouse.com) */}
+            <div className="order-first md:order-last relative group">
               {settings.warmLighting && (
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#1E1B18]/25 via-transparent to-[#F59E0B]/10 pointer-events-none"
+                  className="absolute -inset-2 rounded-[28px] bg-gradient-to-br from-[#e8722c]/18 via-[#C8102E]/10 to-transparent blur-xl pointer-events-none"
                 />
               )}
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 flex flex-col justify-center space-y-4">
-            {/* Live Open / Closed Status Badge matching tmperfumehouse.com */}
-            <div>
-              <span
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
-                  settings.isOpen
-                    ? 'bg-white border-[#E6E2DD] text-[#1E1B18]'
-                    : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
-                }`}
-              >
-                <span className="relative flex h-2.5 w-2.5 items-center justify-center" aria-hidden="true">
-                  {settings.isOpen && (
-                    <motion.span
-                      animate={{ scale: [1, 1.9, 1], opacity: [0.65, 0, 0.65] }}
-                      transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
-                      className="absolute inline-flex h-full w-full rounded-full bg-[#16A34A]"
-                    />
-                  )}
-                  <span
-                    className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
-                      settings.isOpen ? 'bg-[#16A34A]' : 'bg-[#DC2626]'
-                    }`}
+              <div className="relative rounded-[24px] overflow-hidden aspect-[4/3] bg-gradient-to-br from-[#efe4d6] to-[#e3d2bd] shadow-[0_20px_50px_rgba(60,35,10,0.16)]">
+                <DishImage
+                  src={settings.heroImage}
+                  alt={`${settings.name} Restaurant in ${settings.city}`}
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  priority
+                />
+                {settings.warmLighting && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#1F1A15]/20 via-transparent to-[#e8722c]/8 pointer-events-none"
                   />
-                </span>
-                <span>{settings.statusBadgeText}</span>
-              </span>
-            </div>
-
-            <h1 className="font-display text-[32px] sm:text-4xl font-bold tracking-tight text-[#1E1B18] leading-[1.06] uppercase text-balance">
-              {settings.heroHeadline}
-            </h1>
-
-            <p className="text-sm sm:text-[15px] text-[#47403A] leading-relaxed">
-              {settings.heroSubtitle}
-            </p>
-
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-start gap-2.5 text-sm font-medium text-[#1E1B18]">
-                <MapPin className="w-4.5 h-4.5 text-[#C4122F] shrink-0 mt-0.5" />
-                <span>{settings.address}</span>
+                )}
               </div>
-              <div className="pl-7 text-sm font-semibold text-[#1E1B18] tabular-nums">
-                Phone:{' '}
-                <a href={`tel:${cleanTel}`} className="hover:text-[#C4122F] underline decoration-[#D8D1C9]">
-                  {settings.phone}
-                </a>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 pt-1">
-              <motion.a
-                whileTap={{ scale: 0.97 }}
-                href="#menu"
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-xl transition-colors whitespace-nowrap"
-              >
-                <UtensilsCrossed className="w-4 h-4 shrink-0" />
-                <span>Full Menu</span>
-              </motion.a>
-              <motion.a
-                whileTap={{ scale: 0.97 }}
-                href={whatsappDirectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-xl transition-colors whitespace-nowrap"
-              >
-                <MessageCircle className="w-4 h-4 shrink-0" />
-                <span>WhatsApp</span>
-              </motion.a>
             </div>
           </div>
         </section>
 
-        {/* HOW TO REACH US — LIVE LOCATION SECTION (Exact tmperfumehouse.com position right after Hero) */}
+        {/* HOW TO REACH US — LIVE LOCATION SECTION (.stp-sec + .stp-steps) */}
         {settings.showLocationSection && (
         <motion.section
           id="location"
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.1 }}
-          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
-          className="scroll-mt-20 space-y-4"
+          transition={{ duration: 0.38, ease: [0.2, 0.8, 0.2, 1] }}
+          className="scroll-mt-24 pt-[38px]"
         >
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase text-[#1E1B18]">
-              HOW TO REACH US
+            <h2 className="font-display text-[clamp(24px,3vw,34px)] font-bold leading-[1.1] text-[#1F1A15] mb-[6px]">
+              How to reach us
             </h2>
-            <p className="text-sm text-[#6B6259] mt-0.5">
+            <p className="text-[15px] text-[#7A7067] mb-[16px]">
               Find us on the map.
             </p>
           </div>
 
           <Suspense
             fallback={
-              <div className="rounded-2xl border border-[#E6E2DD] bg-[#EAE6DF] h-[250px] sm:h-[320px] flex items-center justify-center text-xs font-medium text-[#6B6259]">
+              <div className="rounded-[22px] border border-[#eadfd2] bg-[#e9e3da] h-[270px] sm:h-[360px] flex items-center justify-center text-xs font-semibold text-[#7A7067]">
                 Loading live map...
               </div>
             }
@@ -674,81 +736,93 @@ export default function App() {
             />
           </Suspense>
 
-          {/* Numbered Direction Steps matching Screenshot 2 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-[#E6E2DD] bg-white hover:border-[#C7BFB3] transition-colors">
-              <span className="w-7 h-7 rounded-full bg-[#1E1B18] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+          {/* Exact 3-column .stp-steps row: Step 1 | Step 2 | Open in Google Maps full-height CTA */}
+          <ol className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-[10px] items-stretch mt-[12px]">
+            <li className="flex gap-3 items-start bg-white border border-[#eadfd2] rounded-[16px] p-[14px] text-[14.5px] hover:border-[#d4c3b0] transition-colors">
+              <b className="w-[28px] h-[28px] rounded-full bg-[#1F1A15] text-white grid place-items-center text-[13px] font-bold shrink-0 tabular-nums">
                 1
-              </span>
-              <p className="text-sm font-medium text-[#1E1B18]">{settings.landmarkStep1}</p>
-            </div>
+              </b>
+              <span className="font-medium text-[#1F1A15]">{settings.landmarkStep1}</span>
+            </li>
 
-            <div className="flex items-start gap-3.5 p-3.5 rounded-2xl border border-[#E6E2DD] bg-white hover:border-[#C7BFB3] transition-colors">
-              <span className="w-7 h-7 rounded-full bg-[#1E1B18] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5">
+            <li className="flex gap-3 items-start bg-white border border-[#eadfd2] rounded-[16px] p-[14px] text-[14.5px] hover:border-[#d4c3b0] transition-colors">
+              <b className="w-[28px] h-[28px] rounded-full bg-[#1F1A15] text-white grid place-items-center text-[13px] font-bold shrink-0 tabular-nums">
                 2
-              </span>
+              </b>
               <div>
-                <p className="text-sm font-medium text-[#1E1B18]">{settings.landmarkStep2}</p>
-                <p className="text-xs text-[#6B6259] mt-0.5 tabular-nums">
+                <span className="font-medium text-[#1F1A15]">{settings.landmarkStep2}</span>
+                <small className="block text-[#7A7067] text-[12.5px] mt-0.5 tabular-nums">
                   Lost? Call {settings.phone} and we will guide you.
-                </p>
+                </small>
               </div>
-            </div>
-          </div>
+            </li>
 
-          <div>
-            <motion.a
-              whileTap={{ scale: 0.97 }}
-              href={settings.mapsShareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors"
-            >
-              <Navigation className="w-4 h-4" />
-              <span>Open in Google Maps</span>
-            </motion.a>
-          </div>
+            <li className="flex">
+              <motion.a
+                whileTap={{ scale: 0.97 }}
+                href={settings.mapsShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full h-full inline-flex items-center justify-center gap-[9px] bg-[#1F1A15] hover:bg-[#332B24] text-white font-bold text-[15.5px] leading-[1.1] px-[22px] py-[14px] rounded-[14px] transition-colors whitespace-nowrap"
+              >
+                <Navigation className="w-[18px] h-[18px] shrink-0" />
+                <span>Open in Google Maps</span>
+              </motion.a>
+            </li>
+          </ol>
         </motion.section>
         )}
 
-        {/* INSIDE THE RESTAURANT — GALLERY GRID (Exact tmperfumehouse.com position) */}
+        {/* INSIDE THE RESTAURANT — 5-COLUMN GALLERY WITH LIGHTBOX ZOOM (.stp-gal + .stp-ph + .stp-zoom) */}
         {settings.showGallerySection && (
         <motion.section
           id="gallery"
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.1 }}
-          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
-          className="scroll-mt-20 space-y-4"
+          transition={{ duration: 0.38, ease: [0.2, 0.8, 0.2, 1] }}
+          className="scroll-mt-24 pt-[38px]"
         >
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase text-[#1E1B18]">
-              INSIDE THE RESTAURANT
+            <h2 className="font-display text-[clamp(24px,3vw,34px)] font-bold leading-[1.1] text-[#1F1A15] mb-[6px]">
+              Inside the restaurant
             </h2>
-            <p className="text-sm text-[#6B6259] mt-0.5">A first look before you come.</p>
+            <p className="text-[15px] text-[#7A7067] mb-[16px]">
+              A first look before you come. Tap any photo to zoom.
+            </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-[12px]">
             {gallery.map((gal, idx) => (
-              <motion.div
+              <motion.figure
                 key={gal.id}
                 initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.1 }}
-                transition={{ duration: 0.32, delay: Math.min(idx * 0.05, 0.25), ease: [0.16, 1, 0.3, 1] }}
-                className="group relative aspect-square rounded-2xl overflow-hidden border border-[#E6E2DD] bg-[#FAF9F7]"
+                transition={{ duration: 0.32, delay: Math.min(idx * 0.05, 0.25), ease: [0.2, 0.8, 0.2, 1] }}
+                onClick={() => setZoomedPhoto({ src: gal.image, caption: gal.caption })}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setZoomedPhoto({ src: gal.image, caption: gal.caption });
+                  }
+                }}
+                aria-label={`View larger photo: ${gal.caption}`}
+                className="group relative m-0 aspect-square rounded-[16px] overflow-hidden bg-gradient-to-br from-[#efe4d6] to-[#e3d2bd] cursor-zoom-in border border-[#eadfd2]/70"
               >
                 <DishImage
                   src={gal.image}
                   alt={gal.caption}
                   className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                 />
-                <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-white/90 backdrop-blur-sm rounded-xl px-2.5 sm:px-3 py-1.5 shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5">
-                  <p className="text-[11px] sm:text-xs font-semibold text-[#1E1B18] truncate">
+                {gal.caption && (
+                  <figcaption className="absolute left-[8px] bottom-[8px] right-[8px] bg-white/94 rounded-[10px] px-[9px] py-[5px] text-[12px] font-bold text-[#1F1A15] whitespace-nowrap overflow-hidden text-ellipsis shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5">
                     {gal.caption}
-                  </p>
-                </div>
-              </motion.div>
+                  </figcaption>
+                )}
+              </motion.figure>
             ))}
           </div>
         </motion.section>
@@ -756,23 +830,19 @@ export default function App() {
 
         {/* RESTAURANT FEATURES / HIGHLIGHTS (Admin Controlled) */}
         {settings.showFeaturesSection && features.length > 0 && (
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <section className="pt-[38px] grid grid-cols-2 lg:grid-cols-4 gap-3">
             {features.map((feat) => (
               <div
                 key={feat.id}
-                className={`p-3.5 sm:p-4 rounded-2xl border bg-[#FAF9F7] space-y-1.5 ${
-                  settings.warmLighting
-                    ? 'border-[#E9DFD3] shadow-[0_6px_20px_-10px_rgba(245,158,11,0.22)]'
-                    : 'border-[#E6E2DD]'
-                }`}
+                className="p-4 rounded-[16px] border border-[#eadfd2] bg-white space-y-1.5 shadow-[0_6px_20px_rgba(74,37,17,0.06)]"
               >
-                <div className="w-8 h-8 rounded-xl bg-white border border-[#E6E2DD] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-[#fdf8f1] border border-[#eadfd2] flex items-center justify-center">
                   {renderFeatureIcon(feat.icon)}
                 </div>
-                <h3 className="font-display font-bold text-xs sm:text-sm text-[#1E1B18]">
+                <h3 className="font-display font-bold text-sm text-[#1F1A15]">
                   {feat.title}
                 </h3>
-                <p className="text-[11px] sm:text-xs text-[#5C534B] leading-relaxed">
+                <p className="text-xs text-[#7A7067] leading-relaxed">
                   {feat.description}
                 </p>
               </div>
@@ -782,21 +852,21 @@ export default function App() {
 
         {/* FULL INTERACTIVE MENU & WHATSAPP ORDERING */}
         {settings.showMenuSection && (
-        <section id="menu" className="scroll-mt-20 space-y-4 sm:space-y-5">
+        <section id="menu" className="scroll-mt-24 pt-[38px] space-y-4 sm:space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase text-[#1E1B18]">
-                OUR FRESH MENU
+              <h2 className="font-display text-[clamp(24px,3vw,34px)] font-bold leading-[1.1] text-[#1F1A15] mb-[6px]">
+                Our fresh menu
               </h2>
-              <p className="text-xs sm:text-sm text-[#6B6259] mt-0.5">
-                Home-made style non-veg · Select dishes to add to your bag or tap WhatsApp to order.
+              <p className="text-[15px] text-[#7A7067]">
+                Home-made style non-veg · Add dishes to your bag or tap WhatsApp to order.
               </p>
             </div>
             {totalCartItems > 0 && settings.enableWhatsappOrdering && (
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="inline-flex items-center gap-2 min-h-[40px] bg-[#1E1B18] text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-[#332E2A] transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                className="inline-flex items-center gap-2 min-h-[42px] bg-[#1F1A15] text-white text-xs font-bold px-4 py-2 rounded-[14px] hover:bg-[#332B24] transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap shadow-sm"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span className="tabular-nums">View Bag ({totalCartItems})</span>
@@ -805,16 +875,16 @@ export default function App() {
           </div>
 
           {/* Interactive Category Filter Bar */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-[18px] px-[18px] sm:mx-0 sm:px-0 pb-1">
             {['All', ...categories].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                   selectedCategory === cat
-                    ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
-                    : 'bg-[#FAF9F7] text-[#47403A] border-[#E6E2DD] hover:border-[#1E1B18]'
+                    ? 'bg-[#1F1A15] text-white border-[#1F1A15]'
+                    : 'bg-white text-[#4b433b] border-[#eadfd2] hover:border-[#e8722c] hover:text-[#1F1A15]'
                 }`}
               >
                 {cat}
@@ -824,15 +894,15 @@ export default function App() {
 
           {/* Menu Grid */}
           {filteredMenu.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl border border-[#E6E2DD] bg-[#FAF9F7]">
-              <p className="font-semibold text-[#1E1B18]">No dishes match your search.</p>
+            <div className="p-8 text-center rounded-[20px] border border-[#eadfd2] bg-white">
+              <p className="font-bold text-[#1F1A15]">No dishes match your search.</p>
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('All');
                 }}
-                className="mt-2 text-xs font-semibold text-[#C4122F] hover:underline cursor-pointer"
+                className="mt-2 text-xs font-bold text-[#e8722c] hover:underline cursor-pointer"
               >
                 Show all menu items
               </button>
@@ -853,12 +923,12 @@ export default function App() {
                     initial={{ opacity: 0, y: 12 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.08 }}
-                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                    className={`group rounded-2xl border border-[#E6E2DD] bg-white overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-md shadow-sm ${
+                    transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+                    className={`group rounded-[20px] border border-[#eadfd2] bg-white overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 shadow-[0_6px_20px_rgba(74,37,17,0.06)] hover:shadow-[0_14px_34px_rgba(74,37,17,0.12)] ${
                       !item.isAvailable ? 'opacity-70' : ''
                     }`}
                   >
-                    <div className="relative aspect-[4/3] bg-[#FAF9F7] overflow-hidden">
+                    <div className="relative aspect-[4/3] bg-gradient-to-br from-[#efe4d6] to-[#e3d2bd] overflow-hidden">
                       <DishImage
                         src={item.image}
                         alt={item.name}
@@ -866,7 +936,7 @@ export default function App() {
                       />
                       {!item.isAvailable && (
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                          <span className="bg-white text-[#1E1B18] text-xs font-bold px-3 py-1.5 rounded-lg">
+                          <span className="bg-white text-[#1F1A15] text-xs font-bold px-3 py-1.5 rounded-full">
                             Currently Sold Out
                           </span>
                         </div>
@@ -876,23 +946,23 @@ export default function App() {
                     <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                       <div className="space-y-1.5">
                         {/* Clean unboxed metadata with dot separators */}
-                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#6B6259]">
+                        <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#7A7067]">
                           <span>{item.category}</span>
                           <span aria-hidden="true">·</span>
                           <span>{item.spiceLevel}</span>
                           {item.isBestseller && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-[#C4122F] font-semibold">Bestseller</span>
+                              <span className="text-[#e8722c] font-bold">Bestseller</span>
                             </>
                           )}
                         </div>
 
-                        <h3 className="font-display font-bold text-base text-[#1E1B18] leading-snug">
+                        <h3 className="font-display font-bold text-[17px] text-[#1F1A15] leading-snug">
                           {item.name}
                         </h3>
 
-                        <p className="text-xs text-[#5C534B] leading-relaxed line-clamp-2">
+                        <p className="text-xs text-[#7A7067] leading-relaxed line-clamp-2">
                           {item.description}
                         </p>
                       </div>
@@ -901,25 +971,25 @@ export default function App() {
                         {/* Portion Toggle + Price */}
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-baseline gap-1.5">
-                            <span className="font-display text-lg font-bold text-[#1E1B18] tabular-nums">
+                            <span className="font-display text-lg font-bold text-[#1F1A15] tabular-nums">
                               ₹{unitPrice}
                             </span>
                             {item.portionLabel && !item.halfPrice && (
-                              <span className="text-[11px] text-[#6B6259]">{item.portionLabel}</span>
+                              <span className="text-[11px] text-[#7A7067]">{item.portionLabel}</span>
                             )}
                           </div>
 
                           {item.halfPrice ? (
-                            <div className="inline-flex items-center bg-[#FAF9F7] border border-[#E6E2DD] rounded-lg p-0.5 text-[11px] font-semibold">
+                            <div className="inline-flex items-center bg-[#fdf8f1] border border-[#eadfd2] rounded-full p-0.5 text-[11px] font-bold">
                               <button
                                 type="button"
                                 onClick={() =>
                                   setPortionChoice((p) => ({ ...p, [item.id]: 'Half' }))
                                 }
-                                className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
                                   portion === 'Half'
-                                    ? 'bg-[#1E1B18] text-white'
-                                    : 'text-[#5C534B]'
+                                    ? 'bg-[#1F1A15] text-white'
+                                    : 'text-[#7A7067]'
                                 }`}
                               >
                                 Half
@@ -929,10 +999,10 @@ export default function App() {
                                 onClick={() =>
                                   setPortionChoice((p) => ({ ...p, [item.id]: 'Full' }))
                                 }
-                                className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
                                   portion === 'Full'
-                                    ? 'bg-[#1E1B18] text-white'
-                                    : 'text-[#5C534B]'
+                                    ? 'bg-[#1F1A15] text-white'
+                                    : 'text-[#7A7067]'
                                 }`}
                               >
                                 Full
@@ -945,7 +1015,7 @@ export default function App() {
                         {settings.enableWhatsappOrdering ? (
                           <div className="flex items-center gap-2">
                             {qtyInCart > 0 ? (
-                              <div className="flex-1 min-h-[42px] inline-flex items-center justify-between bg-[#1E1B18] text-white rounded-xl px-2 py-1">
+                              <div className="flex-1 min-h-[42px] inline-flex items-center justify-between bg-[#1F1A15] text-white rounded-[14px] px-2 py-1">
                                 <button
                                   type="button"
                                   onClick={() => handleUpdateQty(`${item.id}::${portion}`, -1)}
@@ -969,7 +1039,7 @@ export default function App() {
                                 type="button"
                                 disabled={!item.isAvailable}
                                 onClick={() => handleAddToCart(item)}
-                                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 bg-[#1E1B18] hover:bg-[#332E2A] disabled:opacity-40 text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                                className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 bg-[#1F1A15] hover:bg-[#332B24] disabled:opacity-40 text-white text-xs font-bold py-2.5 px-3 rounded-[14px] transition-colors cursor-pointer whitespace-nowrap"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Add to Order</span>
@@ -980,7 +1050,7 @@ export default function App() {
                               href={quickItemWaUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="min-h-[42px] inline-flex items-center justify-center gap-1 bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition-colors whitespace-nowrap"
+                              className="min-h-[42px] inline-flex items-center justify-center gap-1 bg-[#25D366] hover:bg-[#1fb055] text-white text-xs font-bold py-2.5 px-3 rounded-[14px] transition-colors whitespace-nowrap"
                               title="Order this item directly on WhatsApp"
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
@@ -990,7 +1060,7 @@ export default function App() {
                         ) : (
                           <a
                             href={`tel:${cleanTel}`}
-                            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition-colors whitespace-nowrap"
+                            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 bg-[#1F1A15] hover:bg-[#332B24] text-white text-xs font-bold py-2.5 px-3 rounded-[14px] transition-colors whitespace-nowrap"
                           >
                             <Phone className="w-3.5 h-3.5" />
                             <span>Call to Order</span>
@@ -1006,16 +1076,14 @@ export default function App() {
         </section>
         )}
 
-
-
         {/* CUSTOMER REVIEWS (Admin Controlled) */}
         {settings.showReviewsSection && reviews.length > 0 && (
-          <section className="space-y-4">
+          <section className="pt-[38px] space-y-4">
             <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase text-[#1E1B18]">
-                GUEST REVIEWS
+              <h2 className="font-display text-[clamp(24px,3vw,34px)] font-bold leading-[1.1] text-[#1F1A15] mb-[6px]">
+                Guest reviews
               </h2>
-              <p className="text-xs sm:text-sm text-[#6B6259] mt-0.5">
+              <p className="text-[15px] text-[#7A7067]">
                 Loved by families and foodies across Sihor.
               </p>
             </div>
@@ -1023,96 +1091,94 @@ export default function App() {
               {reviews.map((rev) => (
                 <div
                   key={rev.id}
-                  className="p-4 rounded-2xl border border-[#E6E2DD] bg-[#FAF9F7] space-y-2"
+                  className="p-4 rounded-[20px] border border-[#eadfd2] bg-white space-y-2 shadow-[0_6px_20px_rgba(74,37,17,0.06)]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display font-bold text-sm text-[#1E1B18]">
+                    <span className="font-display font-bold text-sm text-[#1F1A15]">
                       {rev.author}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#D97706] tabular-nums">
-                      <Star className="w-3.5 h-3.5 fill-[#D97706]" />
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#e8722c] tabular-nums">
+                      <Star className="w-3.5 h-3.5 fill-[#e8722c]" />
                       {rev.rating}.0
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-[#47403A] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#4b433b] leading-relaxed">
                     "{rev.comment}"
                   </p>
-                  <p className="text-[11px] text-[#6B6259]">{rev.dateLabel}</p>
+                  <p className="text-[11px] text-[#7A7067]">{rev.dateLabel}</p>
                 </div>
               ))}
             </div>
           </section>
         )}
 
-        {/* SEE YOU SOON DARK CARD (Matching Screenshot 2) */}
+        {/* SEE YOU SOON DARK HORIZONTAL BAND (.stp-band) */}
         <motion.section
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.12 }}
-          transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
-          className={`relative overflow-hidden rounded-3xl text-white p-6 sm:p-8 space-y-4 shadow-sm ${
-            settings.warmLighting
-              ? 'bg-gradient-to-br from-[#281A17] via-[#1E1B18] to-[#2B1715]'
-              : 'bg-[#1E1B18]'
-          }`}
+          transition={{ duration: 0.36, ease: [0.2, 0.8, 0.2, 1] }}
+          className="relative overflow-hidden bg-[#1F1A15] text-white rounded-[24px] p-[28px] my-[38px] flex flex-wrap items-center justify-between gap-[18px]"
         >
           {settings.warmLighting && (
             <div
               aria-hidden="true"
-              className="absolute -top-16 -right-16 w-52 h-52 rounded-full bg-[#F59E0B]/15 blur-2xl pointer-events-none"
+              className="absolute -top-16 -right-16 w-52 h-52 rounded-full bg-[#e8722c]/18 blur-2xl pointer-events-none"
             />
           )}
-          <div className="relative space-y-1">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase">
-              SEE YOU SOON
+          <div className="relative">
+            <h2 className="font-display text-[clamp(24px,3vw,34px)] font-bold leading-[1.1] text-white m-0">
+              See you soon
             </h2>
-            <p className="text-sm text-[#D6CFC7]">{settings.hoursSummary}</p>
+            <p className="text-[15px] text-[#d9cfc4] mt-[6px] mb-0">
+              {settings.hoursSummary}
+            </p>
           </div>
 
-          <div className="relative flex flex-wrap items-center gap-3 pt-1">
+          <div className="relative flex flex-wrap items-center gap-[10px]">
             <motion.a
               whileTap={{ scale: 0.97 }}
               href={whatsappDirectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 bg-[#22C55E] hover:bg-[#16A34A] text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-[9px] bg-[#25D366] hover:bg-[#1fb055] text-white font-bold text-[15.5px] leading-[1.1] px-[22px] py-[14px] rounded-[14px] transition-colors whitespace-nowrap"
             >
-              <MessageCircle className="w-4 h-4" />
+              <MessageCircle className="w-[19px] h-[19px]" />
               <span>WhatsApp us</span>
             </motion.a>
 
             <motion.a
               whileTap={{ scale: 0.97 }}
               href={`tel:${cleanTel}`}
-              className="inline-flex items-center justify-center gap-2 border border-white/35 hover:border-white text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-[9px] bg-transparent border-[1.5px] border-white text-white font-bold text-[15.5px] leading-[1.1] px-[22px] py-[14px] rounded-[14px] hover:bg-white/10 transition-colors whitespace-nowrap"
             >
-              <Phone className="w-4 h-4" />
+              <Phone className="w-[19px] h-[19px]" />
               <span>Call</span>
             </motion.a>
           </div>
         </motion.section>
 
-        {/* ZIGZAG DIVIDER & BRAND EDITORIAL FOOTER (Matching Screenshot 2) */}
-        <footer className="pt-2 space-y-6">
-          <div className="h-3 w-full zigzag-divider" aria-hidden="true" />
+        {/* EDITORIAL FOOTER (.ftr + .ftr__store + .tm-help + .ftr__copy) */}
+        <footer className="bg-[#fdf8f1] text-[#000] pt-2 pb-[20px]">
+          <div className="h-3 w-full zigzag-divider mb-6" aria-hidden="true" />
 
-          <p className="text-sm sm:text-[15px] text-[#47403A] leading-relaxed max-w-3xl">
-            {settings.brandStory}
-          </p>
+          <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-y-3 gap-x-7 items-start">
+            <p className="text-[13.5px] leading-[1.6] text-[#1F1A15] md:pt-3">
+              {settings.brandStory}
+            </p>
 
-          {/* Expandable Accordions */}
-          <div className="divide-y divide-[#E6E2DD] border-t border-b border-[#E6E2DD]">
-            <div>
+            {/* Our Specialties Accordion / Menu Column */}
+            <div className="border-b border-[#e6e6e6] md:border-b-0">
               <button
                 type="button"
                 onClick={() =>
                   setOpenAccordion((curr) => (curr === 'specialties' ? null : 'specialties'))
                 }
-                className="w-full py-4 flex items-center justify-between text-left font-medium text-sm text-[#1E1B18] cursor-pointer"
+                className="w-full py-[14px] pb-2 flex items-center justify-between text-left font-medium text-[16px] text-[#1F1A15] cursor-pointer"
               >
                 <span>Our Specialties</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#6B6259] transition-transform duration-200 ${
+                  className={`w-4 h-4 text-[#7A7067] transition-transform duration-200 ${
                     openAccordion === 'specialties' ? 'rotate-180' : ''
                   }`}
                 />
@@ -1123,10 +1189,10 @@ export default function App() {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
                     className="overflow-hidden"
                   >
-                    <p className="pb-4 text-xs sm:text-sm text-[#5C534B] leading-relaxed">
+                    <p className="pb-4 text-[13.5px] text-[#333] leading-relaxed">
                       {settings.specialtiesText}
                     </p>
                   </motion.div>
@@ -1134,15 +1200,16 @@ export default function App() {
               </AnimatePresence>
             </div>
 
-            <div>
+            {/* Opening Hours Accordion / Menu Column */}
+            <div className="border-b border-[#e6e6e6] md:border-b-0">
               <button
                 type="button"
                 onClick={() => setOpenAccordion((curr) => (curr === 'hours' ? null : 'hours'))}
-                className="w-full py-4 flex items-center justify-between text-left font-medium text-sm text-[#1E1B18] cursor-pointer"
+                className="w-full py-[14px] pb-2 flex items-center justify-between text-left font-medium text-[16px] text-[#1F1A15] cursor-pointer"
               >
                 <span>Opening Hours & Catering</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#6B6259] transition-transform duration-200 ${
+                  className={`w-4 h-4 text-[#7A7067] transition-transform duration-200 ${
                     openAccordion === 'hours' ? 'rotate-180' : ''
                   }`}
                 />
@@ -1153,10 +1220,10 @@ export default function App() {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
                     className="overflow-hidden"
                   >
-                    <p className="pb-4 text-xs sm:text-sm text-[#5C534B] leading-relaxed">
+                    <p className="pb-4 text-[13.5px] text-[#333] leading-relaxed">
                       {settings.hoursDetailsText}
                     </p>
                   </motion.div>
@@ -1165,48 +1232,54 @@ export default function App() {
             </div>
           </div>
 
-          {/* Visit Dark Action Card matching Screenshot 2 */}
-          <motion.a
-            whileTap={{ scale: 0.99 }}
-            href={settings.mapsShareUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-4 rounded-2xl bg-[#1E1B18] hover:bg-[#2A2622] text-white p-4 transition-colors"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-full bg-[#C4122F] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105">
-                <MapPin className="w-5 h-5 text-white" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-display font-bold text-sm sm:text-base truncate">
+          {/* Visit Dark Action Card matching .ftr__store with orange gradient circle pin */}
+          <div className="py-[6px] mt-4">
+            <motion.a
+              whileTap={{ scale: 0.99 }}
+              href={settings.mapsShareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-[12px] my-[8px] px-[14px] py-[11px] rounded-[14px] bg-[#1d1815] hover:bg-[#2a221d] text-white shadow-[0_6px_16px_rgba(29,24,21,0.18)] hover:shadow-[0_10px_22px_rgba(29,24,21,0.26)] hover:-translate-y-[2px] transition-all duration-200"
+            >
+              <span
+                className="w-[38px] h-[38px] rounded-full grid place-items-center shrink-0"
+                style={{ background: 'linear-gradient(135deg, #ff8a3d, #e8722c)' }}
+                aria-hidden="true"
+              >
+                <MapPin className="w-[19px] h-[19px] text-white" />
+              </span>
+              <span className="flex flex-col leading-[1.25] min-w-0 flex-1">
+                <b className="text-[14.5px] font-bold tracking-[0.2px] truncate">
                   {settings.footerCardTitle}
-                </p>
-                <p className="text-xs text-[#C7BFB3] truncate">{settings.footerCardSubtitle}</p>
-              </div>
-            </div>
-            <ArrowRight className="w-5 h-5 text-[#C7BFB3] shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
-          </motion.a>
+                </b>
+                <small className="text-[12px] text-[#d9cfc6] mt-[1px] truncate">
+                  {settings.footerCardSubtitle}
+                </small>
+              </span>
+              <ArrowRight className="w-[18px] h-[18px] opacity-85 shrink-0 transition-transform duration-200 group-hover:translate-x-[3px]" />
+            </motion.a>
+          </div>
 
-          {/* Inquiry / Bulk Order / Issue Accordion matching Screenshot 2 */}
-          <div className="rounded-2xl bg-[#F4F1EC] border border-[#E6E2DD] overflow-hidden">
+          {/* Expandable Inquiry / Feedback Card matching .tm-help */}
+          <div className="mt-[18px] max-w-[500px] mx-auto overflow-hidden bg-[#f7f3eb] border border-[#e5dfd5] rounded-[12px]">
             <button
               type="button"
               onClick={() => setOpenAccordion((curr) => (curr === 'issue' ? null : 'issue'))}
-              className="w-full px-4 py-3.5 flex items-center justify-between text-left cursor-pointer"
+              className="w-full min-h-[52px] px-[14px] py-[10px] flex items-center gap-[10px] text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-[#1E1B18] text-white flex items-center justify-center shrink-0">
-                  <HelpCircle className="w-4 h-4" />
-                </span>
-                <span className="text-sm font-medium text-[#1E1B18]">
-                  Bulk party order or feedback?
-                </span>
-              </div>
-              <ChevronDown
-                className={`w-4 h-4 text-[#6B6259] transition-transform duration-200 ${
-                  openAccordion === 'issue' ? 'rotate-180' : ''
-                }`}
-              />
+              <span className="w-[28px] h-[28px] rounded-full bg-[#111] text-white flex items-center justify-center shrink-0 font-serif text-[15px] leading-none">
+                ?
+              </span>
+              <span className="flex-1 min-w-0 font-serif text-[16px] leading-[1.2] text-[#111]">
+                Bulk party order or feedback?
+              </span>
+              <span className="w-[26px] h-[26px] rounded-full bg-black/[0.06] text-[#111] flex items-center justify-center shrink-0">
+                <ChevronDown
+                  className={`w-[14px] h-[14px] transition-transform duration-200 ${
+                    openAccordion === 'issue' ? 'rotate-180' : ''
+                  }`}
+                />
+              </span>
             </button>
 
             <AnimatePresence initial={false}>
@@ -1215,16 +1288,16 @@ export default function App() {
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
                   className="overflow-hidden"
                 >
-                  <div className="px-4 pb-4 pt-1 border-t border-[#E6E2DD]">
+                  <div className="px-[18px] pb-[18px] pt-3 border-t border-[#e5dfd5]">
                     {inqSent ? (
-                      <div className="bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs rounded-xl p-3 mt-2">
+                      <div className="bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs rounded-xl p-3">
                         Thank you! Your message has been sent to {settings.name}. For faster reply, message us on WhatsApp.
                       </div>
                     ) : (
-                      <form onSubmit={handleSubmitInquiry} className="space-y-2.5 mt-2">
+                      <form onSubmit={handleSubmitInquiry} className="space-y-2.5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <input
                             type="text"
@@ -1232,14 +1305,14 @@ export default function App() {
                             value={inqName}
                             onChange={(e) => setInqName(e.target.value)}
                             placeholder="Your Name *"
-                            className="px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white"
+                            className="px-3 py-2 text-xs rounded-lg border border-[#e5dfd5] bg-white"
                           />
                           <input
                             type="tel"
                             value={inqPhone}
                             onChange={(e) => setInqPhone(e.target.value)}
                             placeholder="Phone Number"
-                            className="px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white"
+                            className="px-3 py-2 text-xs rounded-lg border border-[#e5dfd5] bg-white"
                           />
                         </div>
                         <textarea
@@ -1248,15 +1321,26 @@ export default function App() {
                           value={inqMessage}
                           onChange={(e) => setInqMessage(e.target.value)}
                           placeholder="Write your bulk catering inquiry or feedback..."
-                          className="w-full px-3 py-2 text-xs rounded-lg border border-[#D8D1C9] bg-white resize-none"
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-[#e5dfd5] bg-white resize-none"
                         />
-                        <button
-                          type="submit"
-                          disabled={inqSending}
-                          className="bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer"
-                        >
-                          {inqSending ? 'Sending...' : 'Send Message'}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={inqSending}
+                            className="bg-[#111] hover:bg-[#292929] text-white text-[11px] font-semibold tracking-[0.8px] uppercase px-4 h-[38px] rounded-[5px] cursor-pointer"
+                          >
+                            {inqSending ? 'Sending...' : 'Send Message'}
+                          </button>
+                          <a
+                            href={whatsappDirectUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 bg-[#25D366] hover:bg-[#1fb055] text-white text-[11px] font-semibold tracking-[0.5px] uppercase px-3.5 h-[38px] rounded-[5px]"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                        </div>
                       </form>
                     )}
                   </div>
@@ -1265,63 +1349,135 @@ export default function App() {
             </AnimatePresence>
           </div>
 
-          {/* Quiet Footer Credits */}
-          <div className="pt-2 pb-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6B6259] text-center sm:text-left">
-            <p>© {new Date().getFullYear()} {settings.name} · {settings.city}</p>
-            <p className="tabular-nums">{settings.address}</p>
-          </div>
+          {/* Quiet Footer Credits matching .ftr__copy */}
+          <p className="text-[13px] text-[#333] text-center border-t-[6px] border-[#ececec] mt-[24px] pt-[18px]">
+            &copy; {new Date().getFullYear()} {settings.name} · {settings.city} · {settings.address}
+          </p>
         </footer>
       </main>
 
-      {/* STICKY BOTTOM 3-BUTTON ACTION BAR (Matching Screenshot 1 & 2) */}
+      {/* DESKTOP FLOATING WHATSAPP PILL (#tmphPill — hidden on mobile where .stp-bar appears, and when modals are open) */}
+      {!cartOpen && !navDrawerOpen && !adminOpen && !zoomedPhoto && (
+        <a
+          href={whatsappDirectUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Order fresh khana on WhatsApp"
+          className="hidden md:flex tmph-pill-wrap"
+        >
+          <div className="w-[52px] h-[52px] min-w-[52px] flex items-center justify-center bg-[#1a7a3a] shrink-0">
+            <MessageCircle className="w-[26px] h-[26px] fill-white stroke-white" />
+          </div>
+          <div
+            className={`overflow-hidden whitespace-nowrap flex flex-col justify-center transition-all duration-500 ${
+              pillOpen ? 'max-w-[260px] pr-[20px]' : 'max-w-0 pr-0'
+            }`}
+          >
+            <div className="text-[9.5px] font-semibold text-white/75 flex items-center gap-[5px] mb-[2px] pl-[4px]">
+              <span className="tmph-pill-dot" />
+              <span>{settings.isOpen ? 'Kitchen Open' : 'Quick Order'}</span>
+            </div>
+            <div className="flex items-center gap-[2px] pl-[4px]">
+              <span className="text-[13px] font-bold text-white whitespace-nowrap">
+                {pillTyped}
+              </span>
+              <span className="tmph-pill-cursor" />
+            </div>
+          </div>
+        </a>
+      )}
+
+      {/* MOBILE STICKY BOTTOM 3-BUTTON BAR (.stp-bar — hidden on desktop >=820px, shown on mobile) */}
       {settings.showStickyBar && (
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E6E2DD] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="max-w-5xl mx-auto grid grid-cols-3 gap-2">
+      <nav
+        aria-label="Store actions"
+        className="md:hidden grid grid-cols-3 gap-[8px] fixed left-0 right-0 bottom-0 z-30 px-[12px] pt-[10px] pb-[calc(10px+env(safe-area-inset-bottom))] bg-white border-t border-[#eadfd2] shadow-[0_-8px_24px_rgba(0,0,0,0.08)]"
+      >
+        <motion.a
+          whileTap={{ scale: 0.96 }}
+          href={settings.mapsShareUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-1.5 bg-[#1F1A15] text-white font-bold text-[14px] leading-[1.1] py-[12px] px-[6px] rounded-[14px] whitespace-nowrap"
+        >
+          <Navigation className="w-3.5 h-3.5 shrink-0" />
+          <span>Directions</span>
+        </motion.a>
+
+        <motion.a
+          whileTap={{ scale: 0.96 }}
+          href={`tel:${cleanTel}`}
+          className="inline-flex items-center justify-center gap-1.5 bg-white text-[#1F1A15] border-[1.5px] border-[#1F1A15] font-bold text-[14px] leading-[1.1] py-[12px] px-[6px] rounded-[14px] whitespace-nowrap"
+        >
+          <Phone className="w-3.5 h-3.5 shrink-0" />
+          <span>Call</span>
+        </motion.a>
+
+        {totalCartItems > 0 && settings.enableWhatsappOrdering ? (
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 bg-[#25D366] text-white font-bold text-[14px] leading-[1.1] py-[12px] px-[6px] rounded-[14px] whitespace-nowrap cursor-pointer"
+          >
+            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="tabular-nums">WhatsApp ({totalCartItems})</span>
+          </motion.button>
+        ) : (
           <motion.a
             whileTap={{ scale: 0.96 }}
-            href={settings.mapsShareUrl}
+            href={whatsappDirectUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#1E1B18] hover:bg-[#332E2A] text-white text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#25D366] text-white font-bold text-[14px] leading-[1.1] py-[12px] px-[6px] rounded-[14px] whitespace-nowrap"
           >
-            <Navigation className="w-3.5 h-3.5 sm:hidden shrink-0" />
-            <span>Directions</span>
+            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>WhatsApp</span>
           </motion.a>
-
-          <motion.a
-            whileTap={{ scale: 0.96 }}
-            href={`tel:${cleanTel}`}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-white hover:bg-[#FAF9F7] text-[#1E1B18] border border-[#D8D1C9] text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap"
-          >
-            <Phone className="w-3.5 h-3.5 sm:hidden shrink-0" />
-            <span>Call</span>
-          </motion.a>
-
-          {totalCartItems > 0 && settings.enableWhatsappOrdering ? (
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <MessageCircle className="w-3.5 h-3.5 sm:hidden shrink-0" />
-              <span className="tabular-nums">WhatsApp ({totalCartItems})</span>
-            </motion.button>
-          ) : (
-            <motion.a
-              whileTap={{ scale: 0.96 }}
-              href={whatsappDirectUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs sm:text-sm font-semibold py-2.5 px-2 sm:px-3 rounded-xl transition-colors whitespace-nowrap"
-            >
-              <MessageCircle className="w-3.5 h-3.5 sm:hidden shrink-0" />
-              <span>WhatsApp</span>
-            </motion.a>
-          )}
-        </div>
-      </div>
+        )}
+      </nav>
       )}
+
+      {/* GALLERY LIGHTBOX ZOOM MODAL (.stp-zoom) */}
+      <AnimatePresence>
+        {zoomedPhoto && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setZoomedPhoto(null)}
+            className="fixed inset-0 z-[999] bg-[rgba(10,6,3,0.9)] flex flex-col items-center justify-center p-5 cursor-zoom-out"
+            role="dialog"
+            aria-modal="true"
+            aria-label={zoomedPhoto.caption || 'Gallery photo preview'}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomedPhoto(null)}
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+              aria-label="Close photo preview"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <motion.img
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+              src={zoomedPhoto.src}
+              alt={zoomedPhoto.caption}
+              className="max-w-full max-h-[82vh] rounded-[12px] object-contain shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+            {zoomedPhoto.caption && (
+              <p className="mt-3 px-4 py-1.5 rounded-full bg-white/95 text-[#1F1A15] text-sm font-bold">
+                {zoomedPhoto.caption}
+              </p>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* SLIDE-OUT NAVIGATION DRAWER */}
       <AnimatePresence>
@@ -1339,50 +1495,50 @@ export default function App() {
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="w-[82vw] max-w-xs bg-white h-full shadow-2xl flex flex-col justify-between p-5"
+              className="w-[82vw] max-w-xs bg-[#fdf8f1] h-full shadow-2xl flex flex-col justify-between p-5"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-[#E6E2DD] pb-3">
-                  <span className="font-display font-bold text-base text-[#C4122F]">
+                <div className="flex items-center justify-between border-b border-[#eadfd2] pb-3">
+                  <span className="font-display font-bold text-base text-[#C8102E]">
                     {settings.name}
                   </span>
                   <button
                     type="button"
                     onClick={() => setNavDrawerOpen(false)}
-                    className="p-2 rounded-lg hover:bg-[#FAF9F7] cursor-pointer"
+                    className="p-2 rounded-xl hover:bg-white cursor-pointer"
                     aria-label="Close navigation menu"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <nav className="flex flex-col space-y-1.5 text-sm font-semibold text-[#1E1B18]">
+                <nav className="flex flex-col space-y-1.5 text-sm font-bold text-[#1F1A15]">
                   <a
                     href="#top"
                     onClick={() => setNavDrawerOpen(false)}
-                    className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                    className="px-3.5 py-3 rounded-xl hover:bg-white transition-colors"
                   >
                     Store Overview
                   </a>
                   <a
                     href="#location"
                     onClick={() => setNavDrawerOpen(false)}
-                    className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                    className="px-3.5 py-3 rounded-xl hover:bg-white transition-colors"
                   >
                     Live Location & Map
                   </a>
                   <a
                     href="#gallery"
                     onClick={() => setNavDrawerOpen(false)}
-                    className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                    className="px-3.5 py-3 rounded-xl hover:bg-white transition-colors"
                   >
                     Inside the Restaurant
                   </a>
                   <a
                     href="#menu"
                     onClick={() => setNavDrawerOpen(false)}
-                    className="px-3 py-3 rounded-xl hover:bg-[#FAF9F7]"
+                    className="px-3.5 py-3 rounded-xl hover:bg-white transition-colors"
                   >
                     Full Menu & Order
                   </a>
@@ -1393,7 +1549,7 @@ export default function App() {
                         setNavDrawerOpen(false);
                         setCartOpen(true);
                       }}
-                      className="text-left px-3 py-3 rounded-xl hover:bg-[#FAF9F7] cursor-pointer"
+                      className="text-left px-3.5 py-3 rounded-xl hover:bg-white transition-colors cursor-pointer"
                     >
                       Order Bag ({totalCartItems})
                     </button>
@@ -1401,8 +1557,8 @@ export default function App() {
                 </nav>
               </div>
 
-              <div className="space-y-2 pt-4 border-t border-[#E6E2DD] text-xs text-[#6B6259]">
-                <p className="font-semibold text-[#1E1B18]">{settings.phone}</p>
+              <div className="space-y-2 pt-4 border-t border-[#eadfd2] text-xs text-[#7A7067]">
+                <p className="font-bold text-[#1F1A15]">{settings.phone}</p>
                 <p>{settings.address}</p>
               </div>
             </motion.div>

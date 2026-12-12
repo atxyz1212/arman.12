@@ -1,14 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fredoka", "Varela Round", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Fredoka", "Varela Round", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-script: "Nanum Pen Script", "Segoe Print", "Bradley Hand", cursive;
+}
+
+:root {
+  --s-cream: #fdf8f1;
+  --s-ink: #1F1A15;
+  --s-mut: #7A7067;
+  --s-or: #e8722c;
+  --s-or-ink: #78350d;
+  --s-or-soft: #fbe7db;
+  --s-wa: #25D366;
+  --s-line: #eadfd2;
+  --brand-red: #C8102E;
+  --brand-red-dark: #A50E27;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    background-color: var(--s-cream);
+    color: var(--s-ink);
+  }
+
+  body {
+    background-color: var(--s-cream);
+    color: var(--s-ink);
+    overflow-x: hidden;
   }
 
   h1, h2, h3, .font-display {
@@ -16,18 +38,197 @@
   }
 }
 
-/* Custom crimson scalloped edge inspired by the storefront header */
+/* Irregular crisp scalloped wave bottom matching tmperfumehouse.com header */
 .crimson-wave-bottom {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 144 10' preserveAspectRatio='none'%3E%3Cpath d='M0,3 C16,10 34,10 50,4 C66,0 82,9 100,4 C116,0 130,9 144,3 L144,10 L0,10 Z' fill='%23ffffff'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath fill='%23fdf8f1' d='M0 9C5 5 12 3 22 4C34 5 42 1 56 2C68 3 74 6 86 4C100 1 110 2 122 5C134 7 142 2 156 2C168 2 178 5 188 4C194 4 198 6 200 9V20H0Z'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
-  background-size: 96px 10px;
+  background-size: 200px 12px;
+  filter: drop-shadow(0 -1px 1px rgba(120, 0, 20, 0.2));
 }
 
 /* Scalloped subtle section divider */
 .zigzag-divider {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 10' preserveAspectRatio='none'%3E%3Cpath d='M0,0 L12,9 L24,0' fill='none' stroke='%23E5E0D8' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 10' preserveAspectRatio='none'%3E%3Cpath d='M0,0 L12,9 L24,0' fill='none' stroke='%23eadfd2' stroke-width='1.5'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
   background-size: 20px 10px;
+}
+
+/* Subtle header snow/sparkle dots */
+.tm-hdr-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.tm-hdr-snow b {
+  position: absolute;
+  top: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+  animation: tmHdrFall var(--d, 6s) linear var(--w, 0s) infinite;
+}
+.tm-hdr-snow b:nth-child(3n) {
+  width: 3px;
+  height: 3px;
+}
+@keyframes tmHdrFall {
+  to {
+    transform: translate(var(--x, 12px), 78px);
+  }
+}
+
+/* Header 3D green WhatsApp orb & alternating handwritten tag */
+.tm-wa-orb {
+  background: radial-gradient(circle at 32% 26%, #8ef0a6, #25d366 42%, #0f7a3a);
+  box-shadow: 0 3px 6px rgba(11, 69, 54, 0.45), inset 0 -2px 4px rgba(0, 0, 0, 0.28), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+  animation: tmWaPulse 3s ease-in-out infinite;
+}
+@keyframes tmWaPulse {
+  0%, 100% {
+    box-shadow: 0 3px 6px rgba(11, 69, 54, 0.45), inset 0 -2px 4px rgba(0, 0, 0, 0.28), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+  }
+  50% {
+    box-shadow: 0 4px 10px rgba(11, 69, 54, 0.55), 0 0 0 6px rgba(37, 211, 102, 0.16), inset 0 -2px 4px rgba(0, 0, 0, 0.28), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+  }
+}
+
+.tm-wa-tag {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  pointer-events: none;
+  z-index: 50;
+}
+.tm-wa-tag::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: #7fe0a8;
+  transform: rotate(45deg);
+}
+.tm-wa-tag span {
+  grid-area: 1 / 1;
+  justify-self: center;
+  white-space: nowrap;
+  padding: 2px 10px 3px;
+  border-radius: 11px;
+  background: #7fe0a8;
+  color: #0b4536;
+  font-family: var(--font-script);
+  font-size: 16.5px;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+  animation: tmWaTagCycle 6s infinite;
+}
+.tm-wa-tag span + span {
+  animation-delay: -3s;
+}
+@media (max-width: 749px) {
+  .tm-wa-tag {
+    top: calc(100% + 5px);
+  }
+  .tm-wa-tag span {
+    font-size: 13.5px;
+    padding: 1px 7px 2px;
+    border-radius: 9px;
+  }
+  .tm-wa-tag::before {
+    top: -3px;
+    width: 8px;
+    height: 8px;
+    left: calc(50% - 4px);
+  }
+}
+@keyframes tmWaTagCycle {
+  0%, 45% { opacity: 1; }
+  50%, 95% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* Live pulsing status ring dot matching .stp-dot */
+.stp-dot-pulse {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #16a34a;
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5);
+  animation: stpPulse 1.8s infinite;
+}
+.stp-dot-off {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #dc2626;
+}
+@keyframes stpPulse {
+  70% {
+    box-shadow: 0 0 0 9px rgba(22, 163, 74, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+}
+
+/* Floating WhatsApp discount / quick order pill (desktop, matches .tmph-pill-wrap) */
+.tmph-pill-wrap {
+  position: fixed;
+  bottom: 22px;
+  left: 16px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  background: #1a7a3a;
+  border-radius: 100px;
+  height: 52px;
+  animation: tmphGlow 2.5s ease-in-out infinite;
+  overflow: hidden;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(26, 122, 58, 0.35);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tmph-pill-wrap:hover {
+  transform: translateY(-2px);
+}
+@keyframes tmphGlow {
+  0%, 100% {
+    box-shadow: 0 8px 20px rgba(26, 122, 58, 0.35);
+  }
+  50% {
+    box-shadow: 0 8px 24px rgba(26, 122, 58, 0.52), 0 0 0 6px rgba(37, 211, 102, 0.14);
+  }
+}
+.tmph-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #7fffa8;
+  flex-shrink: 0;
+  animation: tmphDot 1.2s ease-in-out infinite;
+}
+@keyframes tmphDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+.tmph-pill-cursor {
+  width: 2px;
+  height: 13px;
+  background: #ff9140;
+  border-radius: 1px;
+  flex-shrink: 0;
+  animation: tmphCur 0.65s step-end infinite;
+}
+@keyframes tmphCur {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -36,4 +237,16 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-hdr-snow,
+  .tm-wa-tag span,
+  .tm-wa-orb,
+  .stp-dot-pulse,
+  .tmph-pill-wrap,
+  .tmph-pill-dot,
+  .tmph-pill-cursor {
+    animation: none !important;
+  }
 }

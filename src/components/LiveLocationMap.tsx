@@ -63,10 +63,10 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
       className: 'custom-store-pin',
       html: `
         <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);">
-          <div style="background:#C4122F;color:#fff;font-family:Outfit,sans-serif;font-weight:700;font-size:11px;padding:4px 8px;border-radius:8px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.22);border:2px solid #fff;">
+          <div style="background:#1F1A15;color:#fff;font-family:Fredoka,sans-serif;font-weight:700;font-size:11.5px;padding:4px 9px;border-radius:10px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.22);border:2px solid #fff;">
             ${storeName}
           </div>
-          <div style="width:14px;height:14px;background:#C4122F;border:3px solid #fff;border-radius:9999px;margin-top:3px;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
+          <div style="width:14px;height:14px;background:#e8722c;border:3px solid #fff;border-radius:9999px;margin-top:3px;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>
         </div>
       `,
       iconSize: [0, 0],
@@ -142,10 +142,10 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
           [latitude, longitude],
         ],
         {
-          color: '#C4122F',
+          color: '#e8722c',
           weight: 3,
           dashArray: '6, 8',
-          opacity: 0.85,
+          opacity: 0.9,
         }
       ).addTo(map);
     }
@@ -223,7 +223,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="relative rounded-2xl overflow-hidden border border-[#E6E2DD] bg-[#EAE6DF] h-[250px] sm:h-[320px] shadow-sm">
+      <div className="relative rounded-[22px] overflow-hidden border border-[#eadfd2] bg-[#e9e3da] h-[270px] sm:h-[360px] shadow-sm">
         {/* Stylized local vector backdrop in case map tiles take a moment */}
         <div
           className="absolute inset-0 pointer-events-none opacity-45"
@@ -237,12 +237,12 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
 
         <div ref={mapContainerRef} className="relative z-10 w-full h-full" />
 
-        {/* Top-left "Open in Maps" floating button matching reference screenshot */}
+        {/* Top-left "Open in Maps" floating button matching reference */}
         <a
           href={mapsShareUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-20 inline-flex items-center gap-1.5 bg-white hover:bg-[#FAF9F7] text-[#1D4ED8] font-semibold text-[11px] sm:text-xs px-2.5 py-2 sm:px-3 rounded-lg shadow-md border border-[#E6E2DD] transition-colors whitespace-nowrap"
+          className="absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 bg-white hover:bg-[#fdf8f1] text-[#1D4ED8] font-semibold text-xs px-3 py-2 rounded-xl shadow-md border border-[#eadfd2] transition-colors whitespace-nowrap"
         >
           <span>Open in Maps</span>
           <ExternalLink className="w-3.5 h-3.5" />
@@ -252,7 +252,7 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
         <button
           type="button"
           onClick={handleTrackLiveLocation}
-          className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 inline-flex items-center gap-1.5 bg-[#1E1B18] hover:bg-[#332E2A] text-white font-medium text-[11px] sm:text-xs px-2.5 py-2 sm:px-3 rounded-lg shadow-md transition-colors whitespace-nowrap cursor-pointer"
+          className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 bg-[#1F1A15] hover:bg-[#332B24] text-white font-semibold text-xs px-3 py-2 rounded-xl shadow-md transition-colors whitespace-nowrap cursor-pointer"
         >
           <LocateFixed className={`w-3.5 h-3.5 ${locating ? 'animate-spin' : ''}`} />
           <span>{locating ? 'Locating...' : userCoords ? 'Live GPS On' : 'My Live Location'}</span>
@@ -260,16 +260,16 @@ export const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
 
         {/* Bottom-left live distance readout when user shares GPS */}
         {formattedDistance && (
-          <div className="absolute bottom-2.5 left-2.5 right-14 sm:right-auto sm:bottom-3 sm:left-3 z-20 bg-white/95 backdrop-blur-sm border border-[#E6E2DD] rounded-xl px-3 py-2 shadow-md flex items-center justify-between sm:justify-start gap-3">
+          <div className="absolute bottom-3 left-3 right-14 sm:right-auto z-20 bg-white/95 backdrop-blur-sm border border-[#eadfd2] rounded-2xl px-3.5 py-2 shadow-md flex items-center justify-between sm:justify-start gap-3">
             <div className="text-xs min-w-0">
-              <p className="font-semibold text-[#1E1B18] tabular-nums truncate">{formattedDistance}</p>
-              <p className="text-[#6B6259] tabular-nums">Approx. {estimatedDriveMins} min drive</p>
+              <p className="font-bold text-[#1F1A15] tabular-nums truncate">{formattedDistance}</p>
+              <p className="text-[#7A7067] tabular-nums">Approx. {estimatedDriveMins} min drive</p>
             </div>
             <a
               href={liveDirectionsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 bg-[#C4122F] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg hover:bg-[#A50E27] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 bg-[#e8722c] text-white text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-[#d15f1e] transition-colors whitespace-nowrap shrink-0"
             >
               <Navigation className="w-3 h-3" />
               <span>Route</span>
